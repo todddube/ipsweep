@@ -1,0 +1,201 @@
+//
+//  NetworkScanner.swift
+//  IPSweepCore · IPSweep
+//
+//  Orchestrates a full subnet scan: liveness sweep, ARP, name and service discovery.
+//
+
+import Foundation
+import SystemConfiguration
+
+/// Tunables for one scan.
+public struct ScanOptions: Sendable {
+    public var interface: NetworkInterface
+    /// Defaults to the interface's subnet; override to scan a custom range.
+    public var subnet: IPv4Subnet
+    public var pingTimeout: TimeInterval = 1.0
+    /// Extra ping rounds for hosts that missed the first; phones in power-save often do.
+    public var pingRetries = 1
+    /// Try TCP connects on ``KnownPorts/liveness`` for hosts that ignored ping.
+    public var tcpProbe = true
+    public var resolveNames = true
+    public var bonjour = true
+    public var netbios = true
+    public var upnp = true
+    /// Hard cap on hosts swept, so a /16 doesn't turn into a 65k-host scan by accident.
+    public var maxHosts = 4096
+
+    public init(interface: NetworkInterface, subnet: IPv4Subnet? = nil) {
+        self.interface = interface
+        self.subnet = subnet ?? interface.subnet
+    }
+}
+
+/// Coarse scan stages, reported with progress so the UI can show what is happening.
+public enum ScanPhase: String, Sendable {
+    case sweeping = "Pinging hosts"
+    case probing = "Probing silent hosts"
+    case resolving = "Resolving names"
+    case discovering = "Discovering services"
+    case finished = "Finished"
+}
+
+/// Progress callbacks emitted while a scan runs.
+public enum ScanEvent: Sendable {
+    case progress(ScanPhase, Double)
+    /// The current set of live devices; sent after liveness and again after enrichment.
+    case snapshot([Device])
+}
+
+/// Reasons a scan refuses to start.
+public enum ScanError: Error, LocalizedError {
+    case subnetTooLarge(Int, limit: Int)
+
+    public var errorDescription: String? {
+        switch self {
+        case .subnetTooLarge(let count, let limit):
+            "That range has \(count) hosts; the limit is \(limit). Choose a smaller range."
+        }
+    }
+}
+
+/// Runs scans. Stateless apart from the vendor table, so one instance can be reused.
+public struct NetworkScanner: Sendable {
+    public var vendors: VendorDatabase
+
+    public init(vendors: VendorDatabase = VendorDatabase()) {
+        self.vendors = vendors
+    }
+
+    /// Scans the subnet in `options` and returns every live device.
+    ///
+    /// Bonjour and SSDP listen in the background while the ICMP sweep runs, so their
+    /// fixed listening windows overlap the sweep instead of adding to it.
+    /// Cancelling the calling task stops every stage promptly.
+    public func scan(_ options: ScanOptions,
+                     onEvent: @escaping @Sendable (ScanEvent) -> Void = { _ in }) async throws -> [Device] {
+        // Check the count before materialising `hosts`: a typed-in /0 would allocate 16 GB.
+        guard options.subnet.hostCount <= options.maxHosts else {
+            throw ScanError.subnetTooLarge(options.subnet.hostCount, limit: options.maxHosts)
+        }
+        let hosts = options.subnet.hosts
+        let started = Date()
+
+        async let bonjourResults = options.bonjour
+            ? BonjourBrowser().discover(duration: 4) : [:]
+        async let ssdpResults = options.upnp
+            ? Blocking.run { [address = options.interface.address] in SSDP.search(timeout: 3, interface: address, token: $0) } : [:]
+
+        // 1. ICMP sweep, with retries for the hosts that stayed quiet.
+        onEvent(.progress(.sweeping, 0))
+        var alive: [IPv4: (Reachability, TimeInterval?)] = [:]
+        var remaining = hosts
+        for round in 0...max(0, options.pingRetries) where !remaining.isEmpty {
+            try Task.checkCancellation()
+            let timeout = options.pingTimeout
+            let targets = remaining
+            let replies = try await Blocking.run { token in
+                Result { try ICMPPinger.sweep(targets, timeout: timeout, token: token) }
+            }.get()
+            for (host, rtt) in replies { alive[host] = (.ping, rtt) }
+            remaining = remaining.filter { alive[$0] == nil }
+            onEvent(.progress(.sweeping, Double(round + 1) / Double(max(0, options.pingRetries) + 1)))
+        }
+
+        // 2. Hosts that answered ARP (our pings forced resolution) but not ICMP.
+        let arp = RoutingTable.arpEntries().filter { options.subnet.contains($0.ip) }
+        var macs = Dictionary(arp.map { ($0.ip, $0.mac) }, uniquingKeysWith: { first, _ in first })
+        macs[options.interface.address] = options.interface.mac
+
+        if options.tcpProbe, !remaining.isEmpty {
+            try Task.checkCancellation()
+            onEvent(.progress(.probing, 0))
+            // Probing every silent address is slow on big subnets, so only hosts with an
+            // ARP entry are confirmed over TCP; the rest are almost certainly empty.
+            let candidates = remaining.filter { macs[$0] != nil }
+            let endpoints = candidates.flatMap { host in KnownPorts.liveness.map { Endpoint(host: host, port: $0) } }
+            let results = await Blocking.run { TCPProber.probe(endpoints, timeout: 0.8, token: $0) }
+            for (endpoint, state) in results where state != .filtered && alive[endpoint.host] == nil {
+                alive[endpoint.host] = (.tcp, nil)
+            }
+        }
+        for host in remaining where alive[host] == nil && macs[host] != nil {
+            alive[host] = (.arp, nil)
+        }
+        if options.subnet.contains(options.interface.address) {
+            alive[options.interface.address] = alive[options.interface.address] ?? (.ping, 0)
+        }
+
+        let gateway = RoutingTable.defaultGateway(interfaceIndex: options.interface.index)
+        var devices: [IPv4: Device] = [:]
+        for (ip, state) in alive {
+            var device = Device(ip: ip, mac: macs[ip], seen: started)
+            device.reachability = state.0
+            device.latency = state.1
+            device.vendor = macs[ip].flatMap(vendors.vendor(for:))
+            device.isGateway = ip == gateway
+            device.isThisMac = ip == options.interface.address
+            if device.isThisMac {
+                device.hostname = SCDynamicStoreCopyComputerName(nil, nil) as String?
+            }
+            device.kind = DeviceClassifier.classify(device)
+            devices[ip] = device
+        }
+        onEvent(.snapshot(devices.values.sorted { $0.ip < $1.ip }))
+
+        // 3. Names: reverse DNS and NetBIOS in parallel.
+        try Task.checkCancellation()
+        onEvent(.progress(.resolving, 0))
+        let liveHosts = devices.keys.sorted()
+        async let dnsNames = options.resolveNames ? ReverseDNS.hostnames(for: liveHosts) : [:]
+        async let netbiosNames = options.netbios
+            ? Blocking.run { NetBIOS.query(liveHosts, token: $0) } : [:]
+        let (dns, nb) = await (dnsNames, netbiosNames)
+        for (ip, name) in dns where devices[ip]?.isThisMac == false { devices[ip]?.hostname = name }
+        for (ip, info) in nb { devices[ip]?.netbios = info }
+
+        // 4. Services: Bonjour and UPnP (started at the top, usually done by now).
+        try Task.checkCancellation()
+        onEvent(.progress(.discovering, 0))
+        let (bonjour, ssdp) = await (bonjourResults, ssdpResults)
+        for (ip, services) in bonjour where devices[ip] != nil {
+            devices[ip]?.services = services.sorted { ($0.type, $0.name) < ($1.type, $1.name) }
+        }
+        let upnp = await withTaskGroup(of: (IPv4, UPnPInfo).self) { group in
+            for (ip, response) in ssdp where devices[ip] != nil {
+                group.addTask {
+                    guard let location = response.location else { return (ip, UPnPInfo(server: response.server)) }
+                    return (ip, await SSDP.describe(location, server: response.server))
+                }
+            }
+            return await group.reduce(into: [IPv4: UPnPInfo]()) { $0[$1.0] = $1.1 }
+        }
+        for (ip, info) in upnp { devices[ip]?.upnp = info }
+
+        for ip in devices.keys {
+            guard var device = devices[ip] else { continue }
+            if device.mac == nil, let mac = device.advertisedMAC {
+                device.mac = mac
+                device.id = Device.identifier(ip: ip, mac: mac)
+                device.vendor = vendors.vendor(for: mac)
+            }
+            device.kind = DeviceClassifier.classify(device)
+            devices[ip] = device
+        }
+        let result = devices.values.sorted { $0.ip < $1.ip }
+        onEvent(.snapshot(result))
+        onEvent(.progress(.finished, 1))
+        return result
+    }
+
+    /// Scans `ports` on one host; returns the open ones in ascending order.
+    public static func scanPorts(_ ports: [UInt16], on host: IPv4, timeout: TimeInterval = 1.0,
+                                 onProgress: @escaping @Sendable (Double) -> Void = { _ in }) async -> [UInt16] {
+        let endpoints = ports.map { Endpoint(host: host, port: $0) }
+        let total = Double(max(endpoints.count, 1))
+        let results = await Blocking.run { token in
+            TCPProber.probe(endpoints, timeout: timeout, token: token) { onProgress(Double($0) / total) }
+        }
+        return results.filter { $0.value == .open }.map(\.key.port).sorted()
+    }
+}

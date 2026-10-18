@@ -1,0 +1,86 @@
+//
+//  IPSweepApp.swift
+//  IPSweep · IPSweep
+//
+//  App entry point: main window, menu bar extra, settings and menu commands.
+//
+
+import AppKit
+import IPSweepCore
+import SwiftUI
+
+@main
+struct IPSweepApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var model = AppModel()
+    @AppStorage(Preferences.showMenuBarExtra) private var showMenuBarExtra = true
+
+    var body: some Scene {
+        Window("IPSweep", id: "main") {
+            ContentView()
+                .environment(model)
+                .task { model.start() }
+        }
+        .defaultSize(width: 1100, height: 640)
+        .commands { AppCommands(model: model) }
+
+        Settings {
+            SettingsView()
+                .environment(model)
+        }
+
+        MenuBarExtra(isInserted: $showMenuBarExtra) {
+            MenuBarContent()
+                .environment(model)
+        } label: {
+            Label("IPSweep", systemImage: model.isScanning ? "dot.radiowaves.left.and.right" : "network")
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+/// Covers the bits SwiftUI's App lifecycle doesn't: regular activation when run unbundled
+/// from `swift run`, and raising the open-file limit before any scan.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        ResourceLimits.raiseFileDescriptorLimit()
+        if Bundle.main.bundleIdentifier == nil { NSApp.setActivationPolicy(.regular) }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        Task { await Notifier.requestAuthorization() }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        !UserDefaults.standard.bool(forKey: Preferences.showMenuBarExtra)
+    }
+}
+
+/// File menu scan/export items and the Devices menu.
+struct AppCommands: Commands {
+    let model: AppModel
+
+    var body: some Commands {
+        CommandGroup(after: .newItem) {
+            Button(model.isScanning ? "Stop Scan" : "Scan Now") {
+                model.isScanning ? model.stop() : model.scan()
+            }
+            .keyboardShortcut("r")
+            Divider()
+            Menu("Export") {
+                ForEach(ExportFormat.allCases) { format in
+                    Button(format.label) { model.export(model.allDevices.sorted { $0.ip < $1.ip }, as: format) }
+                }
+            }
+        }
+        CommandMenu("Devices") {
+            Button("Mark All Online Devices as Known") { model.trustAllOnline() }
+            Button("Remove Offline Devices") { model.clearOffline() }
+            Divider()
+            Button("Read MAC Addresses as Administrator…") { model.readMACsWithPrivileges() }
+            Button("Update Manufacturer Database") { Task { await model.updateVendors() } }
+                .disabled(model.isUpdatingVendors)
+        }
+    }
+}
