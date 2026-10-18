@@ -4,11 +4,9 @@ A native macOS LAN scanner written in Swift and SwiftUI. It finds every device o
 network, works out what each one is, and remembers them, so you notice when something new
 joins.
 
-IPSweep is a clean-room reimplementation of the feature set of a commercial macOS
-"IP Scanner" app. The original's binary was inspected only to map its features and the
-system APIs it relies on. No code, artwork or data tables were copied: device
-classification, port lists and UI are original, and manufacturer names come from the
-public IEEE OUI registry.
+It is built on native macOS networking APIs with no third-party dependencies. Device
+classification, port lists and UI are original to this project, and manufacturer names
+come from the public IEEE OUI registry.
 
 ## Features
 
@@ -89,8 +87,8 @@ ipsweep-cli --ports 192.168.1.10 --list 22,80,8000-8100
 ## MAC addresses on recent macOS
 
 Recent macOS releases hide neighbour MAC addresses (the ARP table) from processes that lack
-Apple's restricted `com.apple.developer.networking.topology-observation` entitlement. The
-App Store build of the original app holds that entitlement; a locally signed build can't.
+Apple's restricted `com.apple.developer.networking.topology-observation` entitlement, which
+Apple grants only through provisioning; a locally signed build can't carry it.
 
 In practice:
 
