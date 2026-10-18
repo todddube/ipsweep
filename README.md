@@ -34,15 +34,43 @@ public IEEE OUI registry.
 
 - macOS 14 or later.
 - **Xcode** (any recent release, or a beta). SwiftUI's property-wrapper macros ship with
-  Xcode, not the Command Line Tools. The Makefile finds `/Applications/Xcode.app` or
-  `Xcode-beta.app` automatically; set `XCODE=/path/to/Xcode.app` to override.
+  Xcode, not the Command Line Tools.
 
-## Build and run
+## Working in Xcode
+
+Open **`IPSweep.xcodeproj`** and run the **IPSweep** scheme (⌘R). ⌘U runs the tests. The
+**ipsweep-cli** scheme builds and runs the terminal tool.
+
+| Target | What it is |
+|---|---|
+| `IPSweepCore` | Static framework with the scanning engine (no UI) |
+| `IPSweep` | The SwiftUI app, linking `IPSweepCore` |
+| `ipsweep-cli` | Command-line tool, linking `IPSweepCore` |
+| `IPSweepCoreTests` | swift-testing unit tests |
+
+The project is generated from **`project.yml`** with [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+New files under `Sources/` are picked up automatically when you regenerate. Change
+settings in `project.yml`, not in Xcode's build-settings editor, then run:
 
 ```sh
-make run          # builds build/IPSweep.app and opens it
-make test         # unit tests (swift-testing)
+make xcode        # regenerate IPSweep.xcodeproj (brew install xcodegen)
+```
+
+Builds are signed to run locally. To sign with your own identity, set `DEVELOPMENT_TEAM`
+and `CODE_SIGN_IDENTITY` in `project.yml`.
+
+## Building from the terminal
+
+The Makefile finds `/Applications/Xcode.app` or `Xcode-beta.app` automatically; set
+`XCODE=/path/to/Xcode.app` to override.
+
+```sh
+make run          # SwiftPM build of build/IPSweep.app, then open it
+make test         # unit tests via SwiftPM
+make xcode-build  # same app built through the Xcode project
+make xcode-test   # tests through the Xcode project
 make cli          # builds the command-line scanner
+make icon         # re-render the app icon into the asset catalog
 make install      # copies IPSweep.app into /Applications
 ```
 
@@ -77,10 +105,12 @@ In practice:
 
 ```
 Sources/IPSweepCore/   scanning engine (no UI): addressing, discovery, model, export
-Sources/IPSweep/       SwiftUI app: AppModel, persistence, views
+Sources/IPSweep/       SwiftUI app: AppModel, persistence, views, Assets.xcassets
 Sources/ipsweep-cli/   terminal front end
 Tests/                 swift-testing unit tests for parsers and model logic
 Packaging/Info.plist   bundle metadata (Local Network usage, Bonjour service types)
+project.yml            XcodeGen spec for IPSweep.xcodeproj
+Package.swift          SwiftPM manifest (same sources)
 Scripts/make-icon.swift  renders the app icon
 ```
 

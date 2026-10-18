@@ -3,13 +3,13 @@
 //  make-icon.swift
 //  Scripts · IPSweep
 //
-//  Renders the app icon (radar sweep over a gradient squircle) into an .iconset.
+//  Renders the app icon (radar sweep over a gradient squircle) into an .appiconset.
 //
 
 import AppKit
 
 guard CommandLine.arguments.count == 2 else {
-    FileHandle.standardError.write(Data("usage: make-icon.swift <output.iconset>\n".utf8))
+    FileHandle.standardError.write(Data("usage: make-icon.swift <AppIcon.appiconset>\n".utf8))
     exit(2)
 }
 let output = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -64,10 +64,17 @@ func render(size: Int) -> Data? {
     return rep.representation(using: .png, properties: [:])
 }
 
+// File names follow iconutil's .iconset convention, so the Makefile can reuse the PNGs
+// for the SwiftPM build while Xcode compiles the same set from the asset catalog.
+var images: [[String: String]] = []
 for base in [16, 32, 128, 256, 512] {
     for scale in [1, 2] {
         let name = scale == 1 ? "icon_\(base)x\(base).png" : "icon_\(base)x\(base)@2x.png"
         guard let data = render(size: base * scale) else { exit(1) }
         try data.write(to: output.appendingPathComponent(name))
+        images.append(["idiom": "mac", "size": "\(base)x\(base)", "scale": "\(scale)x", "filename": name])
     }
 }
+let contents: [String: Any] = ["images": images, "info": ["author": "xcode", "version": 1]]
+let json = try JSONSerialization.data(withJSONObject: contents, options: [.prettyPrinted, .sortedKeys])
+try json.write(to: output.appendingPathComponent("Contents.json"))

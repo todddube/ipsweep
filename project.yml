@@ -1,0 +1,140 @@
+# XcodeGen spec for IPSweep.xcodeproj. Edit this file, then run `make xcode` to regenerate.
+# The project builds the same sources as Package.swift; SwiftPM stays the
+# command-line path (`swift build`, `swift test`, `make app`).
+name: IPSweep
+
+options:
+  bundleIdPrefix: com.todddube
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+configs:
+  Debug: debug
+  Release: release
+
+settings:
+  base:
+    # --- Language -------------------------------------------------------
+    SWIFT_VERSION: "6.0"                    # language mode 6, matching Package.swift
+    SWIFT_STRICT_CONCURRENCY: complete
+
+    # --- Platform -------------------------------------------------------
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    SDKROOT: macosx
+    ARCHS: "$(ARCHS_STANDARD)"
+
+    # --- Hygiene --------------------------------------------------------
+    CLANG_ENABLE_MODULES: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+
+    # --- Versioning and deployment target: the Makefile reads these too, so both build paths match
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+    # Signed to run locally; set DEVELOPMENT_TEAM to sign with your own identity.
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+  configs:
+    Debug:
+      SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+      ENABLE_TESTABILITY: YES
+      ONLY_ACTIVE_ARCH: YES
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
+      SWIFT_COMPILATION_MODE: wholemodule
+      ONLY_ACTIVE_ARCH: NO
+
+targets:
+  # Scanning engine. Static, so the app and CLI link it without embedding a framework.
+  IPSweepCore:
+    type: framework.static
+    platform: macOS
+    sources:
+      - path: Sources/IPSweepCore
+    settings:
+      base:
+        PRODUCT_NAME: IPSweepCore
+        PRODUCT_BUNDLE_IDENTIFIER: com.todddube.IPSweepCore
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+
+  IPSweep:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/IPSweep
+      - path: Packaging/Info.plist
+        buildPhase: none
+    dependencies:
+      - target: IPSweepCore
+        embed: false
+    settings:
+      base:
+        PRODUCT_NAME: IPSweep
+        PRODUCT_BUNDLE_IDENTIFIER: com.todddube.IPSweep
+        INFOPLIST_FILE: Packaging/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+        # Unsandboxed by design: raw ICMP sockets, `arp`/`ifconfig` and the
+        # administrator prompt are all unavailable inside the App Sandbox.
+        ENABLE_HARDENED_RUNTIME: NO
+
+  ipsweep-cli:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Sources/ipsweep-cli
+    dependencies:
+      - target: IPSweepCore
+        embed: false
+    settings:
+      base:
+        PRODUCT_NAME: ipsweep-cli
+
+  IPSweepCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/IPSweepCoreTests
+    dependencies:
+      - target: IPSweepCore
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.todddube.IPSweepCoreTests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  IPSweep:
+    build:
+      targets:
+        IPSweep: all
+        IPSweepCoreTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: true
+      targets:
+        - IPSweepCoreTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
+
+  ipsweep-cli:
+    build:
+      targets:
+        ipsweep-cli: all
+    run:
+      config: Debug
+      commandLineArguments:
+        "--help": true
