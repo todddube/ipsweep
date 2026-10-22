@@ -9,7 +9,8 @@ import Foundation
 import IPSweepCore
 
 let usage = """
-usage: ipsweep-cli [--interface en0] [--range 192.168.1.0/24] [--oui oui.csv] [--json]
+usage: ipsweep-cli [--interface en0] [--range 192.168.1.0/24,10.0.0.5-40] [--oui oui.csv] [--json]
+                   [--community public] [--no-snmp]
        ipsweep-cli --ports <host> [--profile common|wellKnown|full] [--list 22,80,8000-8100]
 """
 
@@ -58,10 +59,14 @@ if let name = value(for: "--interface") {
     interface = first
 }
 
-var range: IPv4Subnet?
+var ranges = [IPv4Range(interface.subnet)]
 if let text = value(for: "--range") {
-    guard let parsed = IPv4Subnet(cidr: text) else { fail("Invalid range \(text); use CIDR such as 192.168.1.0/24.") }
-    range = parsed
+    ranges = text.split(separator: ",").map { part in
+        guard let parsed = IPv4Range(String(part)) else {
+            fail("Invalid range \(part); use CIDR such as 192.168.1.0/24 or a range such as 192.168.1.20-80.")
+        }
+        return parsed
+    }
 }
 
 var vendors = VendorDatabase()
@@ -73,10 +78,12 @@ if let path = value(for: "--oui") {
     }
 }
 
-let options = ScanOptions(interface: interface, subnet: range)
+var options = ScanOptions(interface: interface, ranges: ranges)
+options.snmp = !arguments.contains("--no-snmp")
+options.snmpCommunity = value(for: "--community") ?? "public"
 let quiet = arguments.contains("--json")
 if !quiet {
-    print("Scanning \(options.subnet) on \(interface.displayName) (\(interface.name), \(interface.address))…")
+    print("Scanning \(ranges.map(\.description).joined(separator: ", ")) on \(interface.displayName) (\(interface.name), \(interface.address))…")
 }
 let started = Date()
 let devices: [Device]

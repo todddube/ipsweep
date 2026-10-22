@@ -24,6 +24,12 @@ struct IPSweepApp: App {
         .defaultSize(width: 1100, height: 640)
         .commands { AppCommands(model: model) }
 
+        Window("History", id: "history") {
+            HistoryView()
+                .environment(model)
+        }
+        .defaultSize(width: 520, height: 560)
+
         Settings {
             SettingsView()
                 .environment(model)
@@ -72,10 +78,21 @@ struct AppCommands: Commands {
                 ForEach(ExportFormat.allCases) { format in
                     Button(format.label) { model.export(model.allDevices.sorted { $0.ip < $1.ip }, as: format) }
                 }
+                Divider()
+                Button("Custom Names and Notes…") { model.exportAnnotations() }
+            }
+            Menu("Import") {
+                Button("Device List…") { model.importDeviceList() }
+                Button("Saved Scan (JSON)…") { model.importScan() }
+                Button("Custom Names and Notes…") { model.importAnnotations() }
             }
         }
         CommandMenu("Devices") {
             Button("Mark All Online Devices as Known") { model.trustAllOnline() }
+            Button("Mark All Devices as Unknown") { model.clearKnownFlags() }
+            Button("Unhide All Devices") { model.unhideAll() }
+            Button("Clear All Custom Names") { model.clearCustomNames() }
+            Divider()
             Button("Remove Offline Devices") { model.clearOffline() }
             Divider()
             Button("Read MAC Addresses as Administrator…") { model.readMACsWithPrivileges() }

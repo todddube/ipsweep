@@ -64,6 +64,7 @@ struct ProtocolTests {
         let xml = "<root><device><friendlyName>Kitchen &amp; Den</friendlyName><modelName>One</modelName></device></root>"
         #expect(SSDP.firstElement("friendlyName", in: xml) == "Kitchen & Den")
         #expect(SSDP.firstElement("manufacturer", in: xml) == nil)
+        #expect(SSDP.firstElement("a", in: "<a>&amp;lt;b&amp;gt; &lt;c&gt;</a>") == "&lt;b&gt; <c>")
     }
 
     @Test func wakeOnLANPacket() throws {

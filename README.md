@@ -12,20 +12,31 @@ come from the public IEEE OUI registry.
 
 - **Fast subnet sweep:** unprivileged ICMP echo over a single socket, with retries. Hosts
   that ignore ping are confirmed with TCP connects or found through the ARP cache.
+- **Scan ranges:** the local subnet plus any number of extra ranges (CIDR, `a.b.c.d-e.f.g.h`
+  or `a.b.c.d-h`), each switchable, up to 4,096 hosts. Devices added by hand are always pinged.
 - **Identification:** reverse DNS, Bonjour (every advertised service type via the
   `_services._dns-sd._udp` meta-query, with TXT records such as the hardware model),
-  NetBIOS node status, and UPnP/SSDP device descriptions.
-- **Manufacturer lookup** from the IEEE OUI registry (downloaded and cached, refreshed every
-  90 days). Randomised "private Wi-Fi" addresses are labelled as such.
+  NetBIOS node status, UPnP/SSDP device descriptions, SNMP `sysName`/`sysDescr`
+  (community configurable), DHCP leases when Internet Sharing is on, and IPv6 addresses
+  from the neighbour cache.
+- **Manufacturer lookup** from the IEEE MA-L, MA-M, MA-S and IAB registries (downloaded and
+  cached, refreshed every 90 days). Randomised "private Wi-Fi" addresses are labelled as such.
 - **Device types** inferred from model strings, services, names, vendors and open ports,
   each shown with an SF Symbol.
-- **History:** custom names, notes, a Known/Unknown flag, hidden devices, and first/last-seen
-  times, all persisted across launches.
-- **New-device alerts** through Notification Center, plus optional automatic rescans.
+- **Device records:** custom names, notes, a Known/Unknown flag, hidden and watched devices,
+  and first/last-seen times, all persisted across launches. Duplicate MACs are flagged.
+- **History window:** a day-by-day log of first sightings, arrivals and departures with a
+  24-hour summary, kept for a configurable period.
+- **Alerts** through Notification Center for new devices, watched devices coming and going,
+  and optionally any departure. Optional automatic rescans and an online count on the Dock icon.
+- **Ping tool** with per-reply times, loss and min/avg/max, plus a latency column.
 - **Port scanner** with common, well-known (1–1024), full, or custom profiles.
 - **Wake-on-LAN**, plus open in browser, SSH, VNC or SMB.
 - **Menu bar extra** with a live device list.
-- **Export** to CSV, HTML or JSON.
+- **Export** to CSV, TSV, HTML, JSON or a plain list, optionally saved automatically after
+  every scan. **Import** device lists (`IP [MAC] [name]` per line), saved JSON scans, and
+  custom names and notes (a portable plist).
+- **Customisable table:** show, hide and reorder columns, including Hostname, IPv6 and Latency.
 - **`ipsweep-cli`**, a terminal front end that uses the same engine.
 
 ## Requirements
@@ -78,7 +89,8 @@ The first scan triggers macOS's Local Network permission prompt; allow it.
 
 ```sh
 ipsweep-cli                                   # scan the primary interface's subnet
-ipsweep-cli --interface en0 --range 10.0.1.0/24
+ipsweep-cli --interface en0 --range 10.0.1.0/24,10.0.2.20-80
+ipsweep-cli --community private               # SNMP community; --no-snmp turns it off
 ipsweep-cli --json > scan.json
 ipsweep-cli --ports 192.168.1.10 --profile wellKnown
 ipsweep-cli --ports 192.168.1.10 --list 22,80,8000-8100

@@ -9,14 +9,16 @@ import Foundation
 
 /// Export formats offered by File ▸ Export.
 public enum ExportFormat: String, CaseIterable, Sendable, Identifiable {
-    case csv, html, json
+    case csv, tsv, html, json, text
 
     public var id: String { rawValue }
-    public var fileExtension: String { rawValue }
+    public var fileExtension: String { self == .text ? "txt" : rawValue }
 
     public var label: String {
         switch self {
         case .csv: "Comma-Separated Values (.csv)"
+        case .tsv: "Tab-Separated Values (.tsv)"
+        case .text: "Simple List (.txt)"
         case .html: "Web Page (.html)"
         case .json: "JSON (.json)"
         }
@@ -26,12 +28,14 @@ public enum ExportFormat: String, CaseIterable, Sendable, Identifiable {
 /// Renders device lists for File ▸ Export and the CLI's `--json` output.
 public enum ScanExporter {
     static let columns = ["Name", "IP Address", "MAC Address", "Manufacturer", "Type",
-                          "Hostname", "Status", "Open Ports", "Last Seen", "Notes"]
+                          "Hostname", "IPv6", "Status", "Open Ports", "Last Seen", "Notes"]
 
     /// Encodes `devices` in `format`; only JSON encoding can throw.
     public static func export(_ devices: [Device], as format: ExportFormat) throws -> Data {
         switch format {
         case .csv: Data(csv(devices).utf8)
+        case .tsv: Data(tsv(devices).utf8)
+        case .text: Data(list(devices).utf8)
         case .html: Data(html(devices).utf8)
         case .json: try json(devices)
         }
@@ -40,19 +44,43 @@ public enum ScanExporter {
     static func row(_ device: Device) -> [String] {
         [device.displayName, device.ip.description, device.mac?.description ?? "",
          device.vendor ?? "", device.kind.label, device.hostname ?? "",
+         device.ipv6.joined(separator: " "),
          device.isOnline ? "Online" : "Offline",
          device.openPorts.map(String.init).joined(separator: " "),
          ISO8601DateFormatter().string(from: device.lastSeen), device.notes ?? ""]
     }
 
     /// RFC 4180 CSV: fields with commas, quotes or newlines are quoted, quotes doubled.
+    ///
+    /// Names come from the network (Bonjour, UPnP, NetBIOS), so a field that a spreadsheet
+    /// would read as a formula (leading `=`, `+`, `-`, `@`, tab or CR) is prefixed with `'`
+    /// to keep it text.
     public static func csv(_ devices: [Device]) -> String {
-        func escape(_ field: String) -> String {
+        func escape(_ raw: String) -> String {
+            let field = raw.unicodeScalars.first.map { "=+-@\t\r".unicodeScalars.contains($0) } == true ? "'" + raw : raw
             guard field.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else { return field }
             return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
         let lines = [columns] + devices.map(row)
         return lines.map { $0.map(escape).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
+    }
+
+    /// Tab-separated values; tabs and line breaks inside fields become spaces.
+    public static func tsv(_ devices: [Device]) -> String {
+        func clean(_ field: String) -> String {
+            String(field.map { $0 == "\t" || $0.isNewline ? " " : $0 })
+        }
+        let lines = [columns] + devices.map(row)
+        return lines.map { $0.map(clean).joined(separator: "\t") }.joined(separator: "\n") + "\n"
+    }
+
+    /// One `IP [MAC] [custom name]` line per device, the format ``DeviceList/parse(_:)`` reads
+    /// back. Only custom names are written, so a re-import can't pin a fallback label.
+    public static func list(_ devices: [Device]) -> String {
+        devices.map { device in
+            [device.ip.description, device.mac?.description, device.customName]
+                .compactMap { $0 }.joined(separator: "\t")
+        }.joined(separator: "\n") + "\n"
     }
 
     /// A self-contained HTML table that follows the reader's light or dark appearance.

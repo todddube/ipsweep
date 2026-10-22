@@ -147,9 +147,12 @@ public enum SSDP {
         guard let open = xml.range(of: "<\(name)>"),
               let close = xml.range(of: "</\(name)>", range: open.upperBound..<xml.endIndex) else { return nil }
         let value = xml[open.upperBound..<close.lowerBound]
-            .replacingOccurrences(of: "&amp;", with: "&")
             .replacingOccurrences(of: "&apos;", with: "'")
             .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
+            // Last, so "&amp;lt;" decodes to the literal text "&lt;".
+            .replacingOccurrences(of: "&amp;", with: "&")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty ? nil : value
     }

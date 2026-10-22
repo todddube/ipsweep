@@ -11,7 +11,7 @@ import Foundation
 public enum DeviceKind: String, Sendable, Codable, CaseIterable {
     case router, mac, windowsPC, linux, computer, phone, tablet, watch
     case appleTV, tv, speaker, printer, camera, nas, gameConsole
-    case smartHome, iot, accessPoint, virtualMachine, unknown
+    case smartHome, iot, accessPoint, networkSwitch, virtualMachine, unknown
 
     public var label: String {
         switch self {
@@ -33,6 +33,7 @@ public enum DeviceKind: String, Sendable, Codable, CaseIterable {
         case .smartHome: "Smart Home"
         case .iot: "IoT Device"
         case .accessPoint: "Access Point"
+        case .networkSwitch: "Switch"
         case .virtualMachine: "Virtual Machine"
         case .unknown: "Unknown"
         }
@@ -58,6 +59,7 @@ public enum DeviceKind: String, Sendable, Codable, CaseIterable {
         case .smartHome: "lightbulb"
         case .iot: "sensor"
         case .accessPoint: "antenna.radiowaves.left.and.right"
+        case .networkSwitch: "rectangle.connected.to.line.below"
         case .virtualMachine: "square.stack.3d.up"
         case .unknown: "questionmark.circle"
         }
@@ -95,6 +97,9 @@ public enum DeviceClassifier {
         if !types.isDisjoint(with: ["_hap._tcp", "_homekit._tcp", "_matter._tcp", "_matterc._udp", "_hue._tcp"]) { return .smartHome }
         if device.upnp?.deviceType?.contains("MediaRenderer") == true { return .tv }
         if device.upnp?.deviceType?.contains("InternetGatewayDevice") == true { return .router }
+        if let description = device.snmp?.description.map({ $0.lowercased() }), let kind = kind(forSNMP: description) {
+            return kind
+        }
 
         // 3. Names and hostnames.
         let nameRules: [(String, DeviceKind)] = [
@@ -148,6 +153,20 @@ public enum DeviceClassifier {
             return .computer
         }
         return .unknown
+    }
+
+    /// Maps an SNMP `sysDescr`, which network gear and printers fill in reliably.
+    static func kind(forSNMP description: String) -> DeviceKind? {
+        let rules: [(String, DeviceKind)] = [
+            ("printer", .printer), ("laserjet", .printer), ("officejet", .printer), ("jetdirect", .printer),
+            ("brother nc-", .printer), ("ricoh", .printer), ("kyocera", .printer), ("xerox", .printer),
+            ("switch", .networkSwitch), ("procurve", .networkSwitch),
+            ("routeros", .router), ("edgeos", .router), ("openwrt", .router), ("pfsense", .router),
+            ("router", .router), ("airos", .accessPoint), ("access point", .accessPoint),
+            ("synology", .nas), ("diskstation", .nas), ("qnap", .nas),
+            ("windows", .windowsPC), ("linux", .linux),
+        ]
+        return rules.first { description.contains($0.0) }?.1
     }
 
     /// Maps Apple model identifiers (`iPhone15,2`, `MacBookAir10,1`, `AudioAccessory5,1`).

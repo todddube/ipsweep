@@ -32,6 +32,9 @@ public struct Device: Identifiable, Hashable, Sendable, Codable {
     public var netbios: NetBIOSInfo?
     public var services: [BonjourService] = []
     public var upnp: UPnPInfo?
+    public var snmp: SNMPInfo?
+    /// IPv6 addresses seen for this device's MAC in the neighbour cache, global ones first.
+    public var ipv6: [String] = []
     public var openPorts: [UInt16] = []
     public var latency: TimeInterval?
     public var reachability: Reachability = .offline
@@ -49,6 +52,47 @@ public struct Device: Identifiable, Hashable, Sendable, Codable {
     public var isTrusted = false
     /// Hidden devices are left out of the table unless "Show Hidden Devices" is on.
     public var isHidden = false
+    /// Watched devices raise a notification when they arrive or leave.
+    public var isWatched = false
+    /// Added by hand (or imported from a list) rather than discovered; always pinged.
+    public var isManual = false
+
+    private enum CodingKeys: String, CodingKey {
+        case id, ip, mac, vendor, hostname, netbios, services, upnp, snmp, ipv6, openPorts, latency
+        case reachability, kind, isGateway, isThisMac, firstSeen, lastSeen
+        case customName, notes, isTrusted, isHidden, isWatched, isManual
+    }
+
+    /// Decodes leniently: fields added in later versions fall back to their defaults, so
+    /// an older history file still loads instead of being discarded.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ip = try c.decode(IPv4.self, forKey: .ip)
+        mac = try c.decodeIfPresent(MACAddress.self, forKey: .mac)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? Device.identifier(ip: ip, mac: mac)
+        vendor = try c.decodeIfPresent(String.self, forKey: .vendor)
+        hostname = try c.decodeIfPresent(String.self, forKey: .hostname)
+        netbios = try c.decodeIfPresent(NetBIOSInfo.self, forKey: .netbios)
+        services = try c.decodeIfPresent([BonjourService].self, forKey: .services) ?? []
+        upnp = try c.decodeIfPresent(UPnPInfo.self, forKey: .upnp)
+        snmp = try c.decodeIfPresent(SNMPInfo.self, forKey: .snmp)
+        ipv6 = try c.decodeIfPresent([String].self, forKey: .ipv6) ?? []
+        openPorts = try c.decodeIfPresent([UInt16].self, forKey: .openPorts) ?? []
+        latency = try c.decodeIfPresent(TimeInterval.self, forKey: .latency)
+        reachability = (try? c.decodeIfPresent(Reachability.self, forKey: .reachability)) ?? .offline
+        kind = (try? c.decodeIfPresent(DeviceKind.self, forKey: .kind)) ?? .unknown
+        isGateway = try c.decodeIfPresent(Bool.self, forKey: .isGateway) ?? false
+        isThisMac = try c.decodeIfPresent(Bool.self, forKey: .isThisMac) ?? false
+        let now = Date()
+        firstSeen = try c.decodeIfPresent(Date.self, forKey: .firstSeen) ?? now
+        lastSeen = try c.decodeIfPresent(Date.self, forKey: .lastSeen) ?? firstSeen
+        customName = try c.decodeIfPresent(String.self, forKey: .customName)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        isTrusted = try c.decodeIfPresent(Bool.self, forKey: .isTrusted) ?? false
+        isHidden = try c.decodeIfPresent(Bool.self, forKey: .isHidden) ?? false
+        isWatched = try c.decodeIfPresent(Bool.self, forKey: .isWatched) ?? false
+        isManual = try c.decodeIfPresent(Bool.self, forKey: .isManual) ?? false
+    }
 
     public init(ip: IPv4, mac: MACAddress?, seen: Date = Date()) {
         self.id = Device.identifier(ip: ip, mac: mac)
@@ -71,6 +115,7 @@ public struct Device: Identifiable, Hashable, Sendable, Codable {
         if let name = bonjourName { return name }
         if let name = upnp?.friendlyName { return name }
         if let name = netbios?.name { return name }
+        if let name = snmp?.name, !Device.isOpaqueIdentifier(name) { return name }
         if let hostname { return Device.shortHostname(hostname) }
         if let vendor { return "\(vendor) device" }
         return ip.description
@@ -144,6 +189,8 @@ public struct Device: Identifiable, Hashable, Sendable, Codable {
         netbios = other.netbios ?? netbios
         if !other.services.isEmpty { services = other.services }
         upnp = other.upnp ?? upnp
+        snmp = other.snmp ?? snmp
+        if !other.ipv6.isEmpty { ipv6 = other.ipv6 }
         if !other.openPorts.isEmpty { openPorts = other.openPorts }
         latency = other.latency
         reachability = other.reachability

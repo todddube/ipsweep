@@ -100,6 +100,13 @@ struct ModelTests {
         #expect(lines[1].hasPrefix(#""Bob's ""Office"", PC",10.0.0.5,00:11:22:33:44:55"#))
     }
 
+    @Test func csvExportNeutralisesFormulas() {
+        var device = Device(ip: IPv4(10, 0, 0, 5), mac: nil)
+        device.customName = "=HYPERLINK(\"http://x\")"
+        let lines = ScanExporter.csv([device]).split(separator: "\r\n")
+        #expect(lines[1].hasPrefix(#""'=HYPERLINK(""http://x"")",10.0.0.5"#))
+    }
+
     @Test func jsonRoundTrip() throws {
         var device = Device(ip: IPv4(10, 0, 0, 5), mac: MACAddress("00:11:22:33:44:55"))
         device.openPorts = [22, 80]

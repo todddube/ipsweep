@@ -42,6 +42,20 @@ public enum RoutingTable {
         }
     }
 
+    /// IPv6 neighbours from the NDP cache, as (hardware address, IPv6 text) pairs.
+    ///
+    /// Subject to the same link-layer redaction as ``arpEntries()``; expect `[]` when hidden.
+    public static func ndpEntries() -> [(mac: MACAddress, address: String)] {
+        messages(flags: RTF_LLINFO, family: AF_INET6).compactMap { message -> (mac: MACAddress, address: String)? in
+            guard let dst = message.addresses[Int(RTAX_DST)],
+                  let address = SocketAddressParser.ipv6Address(dst),
+                  let gw = message.addresses[Int(RTAX_GATEWAY)],
+                  let mac = SocketAddressParser.linkLayerAddress(gw),
+                  !mac.isBroadcast, !mac.isMulticast, !mac.isZero else { return nil }
+            return (mac, address)
+        }
+    }
+
     /// The IPv4 default gateway, preferring the one on `interfaceIndex` when given.
     public static func defaultGateway(interfaceIndex: UInt32? = nil) -> IPv4? {
         let gateways = defaultGateways()
@@ -129,9 +143,9 @@ public enum RoutingTable {
         var addresses: [Int: [UInt8]]
     }
 
-    /// Dumps the IPv4 routing table entries matching `flags` (`RTF_LLINFO`, `RTF_GATEWAY`).
-    static func messages(flags: Int32) -> [Message] {
-        var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, AF_INET, NET_RT_FLAGS, flags]
+    /// Dumps the routing table entries matching `flags` (`RTF_LLINFO`, `RTF_GATEWAY`).
+    static func messages(flags: Int32, family: Int32 = AF_INET) -> [Message] {
+        var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, family, NET_RT_FLAGS, flags]
         var length = 0
         guard sysctl(&mib, UInt32(mib.count), nil, &length, nil, 0) == 0, length > 0 else { return [] }
         // The table can grow between the size probe and the read; leave headroom.

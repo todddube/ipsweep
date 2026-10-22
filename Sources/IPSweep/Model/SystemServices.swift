@@ -29,6 +29,30 @@ enum Notifier {
             content.title = "\(devices.count) new devices on your network"
             content.body = devices.prefix(4).map(\.displayName).joined(separator: ", ")
         }
+        post(content)
+    }
+
+    /// Posts one notification for watched (or, if enabled, any) devices coming and going.
+    static func announce(arrivals: [Device], departures: [Device]) {
+        guard !(arrivals.isEmpty && departures.isEmpty), Bundle.main.bundleIdentifier != nil else { return }
+        let content = UNMutableNotificationContent()
+        func names(_ devices: [Device]) -> String {
+            devices.prefix(4).map(\.displayName).joined(separator: ", ") + (devices.count > 4 ? "…" : "")
+        }
+        switch (arrivals.count, departures.count) {
+        case (1, 0): content.title = "\(arrivals[0].displayName) is back online"
+        case (_, 0): content.title = "\(arrivals.count) watched devices are back online"
+        case (0, 1): content.title = "\(departures[0].displayName) left the network"
+        case (0, _): content.title = "\(departures.count) devices left the network"
+        default: content.title = "Devices came and went"
+        }
+        content.body = [arrivals.isEmpty ? nil : "Arrived: \(names(arrivals))",
+                        departures.isEmpty ? nil : "Left: \(names(departures))"]
+            .compactMap { $0 }.joined(separator: "\n")
+        post(content)
+    }
+
+    private static func post(_ content: UNMutableNotificationContent) {
         content.sound = .default
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)

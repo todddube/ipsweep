@@ -9,11 +9,54 @@ import Foundation
 import IPSweepCore
 import os
 
-/// What survives a relaunch: every device ever seen, plus whether a first scan has finished.
+/// One arrival or departure in the network's history.
+struct DeviceEvent: Codable, Hashable, Identifiable, Sendable {
+    enum Kind: String, Codable, Sendable {
+        /// Seen for the first time ever.
+        case discovered
+        /// Back online after being absent from the previous scan.
+        case joined
+        /// Present in the previous scan, absent from this one.
+        case left
+    }
+
+    var id = UUID()
+    var date: Date
+    var kind: Kind
+    var deviceID: Device.ID
+    var ip: IPv4
+    /// The device's name when the event happened, so the log reads well after renames.
+    var name: String
+}
+
+/// What survives a relaunch: every device ever seen, the event log, and the last online set.
 struct DeviceHistory: Codable {
     var devices: [Device] = []
     /// When the first full scan finished. New-device alerts stay quiet until then.
     var baselineDate: Date?
+    var events: [DeviceEvent] = []
+    /// Devices online at the end of the last complete scan; nil before the first one.
+    var lastOnline: Set<Device.ID>?
+
+    init(devices: [Device] = [], baselineDate: Date? = nil, events: [DeviceEvent] = [],
+         lastOnline: Set<Device.ID>? = nil) {
+        self.devices = devices
+        self.baselineDate = baselineDate
+        self.events = events
+        self.lastOnline = lastOnline
+    }
+
+    private enum CodingKeys: String, CodingKey { case devices, baselineDate, events, lastOnline }
+
+    /// Older files lack `events` and `lastOnline`; they load with those empty. A log this
+    /// build can't read is dropped rather than failing the load, which would discard devices.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        devices = try c.decodeIfPresent([Device].self, forKey: .devices) ?? []
+        baselineDate = try c.decodeIfPresent(Date.self, forKey: .baselineDate)
+        events = (try? c.decodeIfPresent([DeviceEvent].self, forKey: .events)) ?? []
+        lastOnline = (try? c.decodeIfPresent(Set<Device.ID>.self, forKey: .lastOnline)) ?? nil
+    }
 }
 
 /// Reads and writes ``DeviceHistory`` atomically.
@@ -56,7 +99,13 @@ struct DeviceStore {
 
 /// Downloads and caches the IEEE OUI registry used for manufacturer names.
 enum VendorStore {
+    /// The MA-L registry; its age decides when to refresh.
     static var fileURL: URL { DeviceStore.directory.appendingPathComponent("oui.csv") }
+
+    /// Every cached registry, MA-L first (it must exist; the rest are optional).
+    static var fileURLs: [URL] {
+        ["oui.csv", "mam.csv", "oui36.csv", "iab.csv"].map { DeviceStore.directory.appendingPathComponent($0) }
+    }
 
     /// The registry changes slowly; refresh it when older than this.
     static let maxAge: TimeInterval = 60 * 60 * 24 * 90
@@ -66,21 +115,32 @@ enum VendorStore {
     }
 
     static func loadCached() async -> VendorDatabase? {
-        let url = fileURL
+        let urls = fileURLs
         return await Task.detached(priority: .utility) {
-            try? VendorDatabase(contentsOf: url)
+            try? VendorDatabase(contentsOf: urls)
         }.value
     }
 
-    /// Fetches a fresh registry, validates that it parses, then replaces the cache.
+    /// Fetches the registries, validates MA-L, then replaces the cache. The smaller MA-M,
+    /// MA-S and IAB files only refine MA-L, so a failure fetching one of them is ignored.
     static func download() async throws -> VendorDatabase {
-        let (temp, response) = try await URLSession.shared.download(from: VendorDatabase.downloadURL)
+        try await fetch(VendorDatabase.downloadURL, to: fileURL, minimumEntries: 1000)
+        for url in fileURLs.dropFirst() {
+            guard let source = VendorDatabase.downloadURLs[url.lastPathComponent] else { continue }
+            _ = try? await fetch(source, to: url, minimumEntries: 100)
+        }
+        let urls = fileURLs
+        return try await Task.detached(priority: .utility) { try VendorDatabase(contentsOf: urls) }.value
+    }
+
+    /// Downloads one registry CSV and swaps it into place if it parses to enough entries.
+    private static func fetch(_ source: URL, to destination: URL, minimumEntries: Int) async throws {
+        let (temp, response) = try await URLSession.shared.download(from: source)
         // Removes the download if validation fails; after a successful replace it's already gone.
         defer { try? FileManager.default.removeItem(at: temp) }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        let database = try await Task.detached(priority: .utility) { try VendorDatabase(contentsOf: temp) }.value
-        guard database.count > 1000 else { throw URLError(.cannotParseResponse) }
-        _ = try FileManager.default.replaceItemAt(fileURL, withItemAt: temp)
-        return database
+        let count = try await Task.detached(priority: .utility) { try VendorDatabase(contentsOf: temp).count }.value
+        guard count >= minimumEntries else { throw URLError(.cannotParseResponse) }
+        _ = try FileManager.default.replaceItemAt(destination, withItemAt: temp)
     }
 }

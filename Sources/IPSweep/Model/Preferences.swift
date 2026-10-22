@@ -23,7 +23,23 @@ enum Preferences {
     static let netbios = "netbios"
     static let upnp = "upnp"
     static let selectedInterface = "selectedInterface"
+    /// Legacy single custom range; migrated into ``scanSegments`` on first launch.
     static let customRange = "customRange"
+    static let scanSegments = "scanSegments"
+    static let includeLocalSubnet = "includeLocalSubnet"
+    static let snmp = "snmp"
+    static let snmpCommunity = "snmpCommunity"
+    static let dhcpLeases = "dhcpLeases"
+    static let ipv6 = "ipv6"
+    static let notifyWatched = "notifyWatched"
+    static let notifyDepartures = "notifyDepartures"
+    static let showDockBadge = "showDockBadge"
+    static let historyDays = "historyDays"
+    static let saveReports = "saveReports"
+    static let reportFolder = "reportFolder"
+    static let reportFormat = "reportFormat"
+    static let reportOverwrite = "reportOverwrite"
+    static let columnCustomization = "columnCustomization"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
@@ -40,6 +56,18 @@ enum Preferences {
             bonjour: true,
             netbios: true,
             upnp: true,
+            includeLocalSubnet: true,
+            snmp: true,
+            snmpCommunity: "public",
+            dhcpLeases: true,
+            ipv6: true,
+            notifyWatched: true,
+            notifyDepartures: false,
+            showDockBadge: true,
+            historyDays: 90,
+            saveReports: false,
+            reportFormat: "html",
+            reportOverwrite: true,
         ])
     }
 }

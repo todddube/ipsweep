@@ -22,7 +22,7 @@ struct MenuBarContent: View {
                 if model.isScanning { ProgressView().controlSize(.small) }
             }
             if let interface = model.selectedInterface {
-                Text("\(interface.displayName) · \(interface.subnet.description)")
+                Text("\(interface.displayName) · \(model.scopeDescription)")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Divider()
@@ -118,6 +118,7 @@ struct SettingsView: View {
         TabView {
             GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
             ScanSettings().tabItem { Label("Scanning", systemImage: "dot.radiowaves.left.and.right") }
+            ReportSettings().tabItem { Label("Reports", systemImage: "doc.text") }
             DataSettings().tabItem { Label("Data", systemImage: "externaldrive") }
         }
         .frame(width: 460)
@@ -130,22 +131,37 @@ private struct GeneralSettings: View {
     @AppStorage(Preferences.continuousScan) private var continuousScan = false
     @AppStorage(Preferences.scanIntervalMinutes) private var interval = 5
     @AppStorage(Preferences.showMenuBarExtra) private var showMenuBarExtra = true
+    @AppStorage(Preferences.showDockBadge) private var showDockBadge = true
     @AppStorage(Preferences.notifyNewDevices) private var notifyNewDevices = true
+    @AppStorage(Preferences.notifyWatched) private var notifyWatched = true
+    @AppStorage(Preferences.notifyDepartures) private var notifyDepartures = false
     @AppStorage(Preferences.showHiddenDevices) private var showHidden = false
 
     var body: some View {
         Form {
-            Toggle("Scan when IPSweep opens", isOn: $scanOnLaunch)
-            Toggle("Rescan automatically", isOn: $continuousScan)
-            Stepper("Every \(interval) minute\(interval == 1 ? "" : "s")", value: $interval, in: 1...120)
-                .disabled(!continuousScan)
-            Toggle("Notify me about new devices", isOn: $notifyNewDevices)
-            Toggle("Show in menu bar", isOn: $showMenuBarExtra)
-            Toggle("Show hidden devices", isOn: $showHidden)
+            Section("Scanning") {
+                Toggle("Scan when IPSweep opens", isOn: $scanOnLaunch)
+                Toggle("Rescan automatically", isOn: $continuousScan)
+                Stepper("Every \(interval) minute\(interval == 1 ? "" : "s")", value: $interval, in: 1...120)
+                    .disabled(!continuousScan)
+            }
+            Section("Notifications") {
+                Toggle("New devices", isOn: $notifyNewDevices)
+                Toggle("Watched devices arriving or leaving", isOn: $notifyWatched)
+                Toggle("Any device leaving", isOn: $notifyDepartures)
+                Text("Phones often drop off while asleep, so “any device leaving” can be noisy.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Appearance") {
+                Toggle("Show in menu bar", isOn: $showMenuBarExtra)
+                Toggle("Show online count on Dock icon", isOn: $showDockBadge)
+                Toggle("Show hidden devices", isOn: $showHidden)
+            }
         }
         .formStyle(.grouped)
         .onChange(of: continuousScan) { model.updateContinuousScanning() }
         .onChange(of: interval) { model.updateContinuousScanning() }
+        .onChange(of: showDockBadge) { model.updateDockBadge() }
     }
 }
 
@@ -158,13 +174,49 @@ private struct ScanSettings: View {
     @AppStorage(Preferences.bonjour) private var bonjour = true
     @AppStorage(Preferences.netbios) private var netbios = true
     @AppStorage(Preferences.upnp) private var upnp = true
+    @AppStorage(Preferences.snmp) private var snmp = true
+    @AppStorage(Preferences.snmpCommunity) private var snmpCommunity = "public"
+    @AppStorage(Preferences.dhcpLeases) private var dhcpLeases = true
+    @AppStorage(Preferences.ipv6) private var ipv6 = true
+    @State private var newSegment = ""
 
     var body: some View {
         @Bindable var model = model
         Form {
-            Section("Range") {
-                TextField("Custom range", text: $model.customRange, prompt: Text("Interface subnet"))
-                Text("Leave empty to scan the selected interface’s subnet, or enter CIDR such as 10.0.1.0/24.")
+            Section {
+                Toggle(isOn: $model.includeLocalSubnet) {
+                    Text("Local subnet")
+                    Text(model.selectedInterface?.subnet.description ?? "Not connected")
+                }
+                ForEach($model.segments) { $segment in
+                    HStack {
+                        Toggle("", isOn: $segment.isEnabled).labelsHidden()
+                        TextField("Range", text: $segment.text).labelsHidden()
+                        if segment.range == nil {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                                .help("Not a valid range")
+                        } else if let range = segment.range {
+                            Text("\(range.count.formatted()) hosts").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Button {
+                            model.segments.removeAll { $0.id == segment.id }
+                        } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Remove this range")
+                    }
+                }
+                HStack {
+                    TextField("Add range", text: $newSegment, prompt: Text("10.0.1.0/24 or 10.0.1.20-80"))
+                        .onSubmit(addSegment)
+                    Button("Add", action: addSegment).disabled(IPv4Range(newSegment) == nil)
+                }
+            } header: {
+                Text("Ranges")
+            } footer: {
+                Text("Scans cover every enabled range, up to 4,096 hosts in total. Ranges can be CIDR, "
+                     + "a start and end address, or a single address.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Discovery") {
@@ -179,9 +231,68 @@ private struct ScanSettings: View {
                 Toggle("Bonjour services", isOn: $bonjour)
                 Toggle("NetBIOS (Windows) names", isOn: $netbios)
                 Toggle("UPnP device descriptions", isOn: $upnp)
+                Toggle("SNMP (routers, switches, printers)", isOn: $snmp)
+                TextField("SNMP community", text: $snmpCommunity)
+                    .disabled(!snmp)
+                Toggle("DHCP leases from Internet Sharing", isOn: $dhcpLeases)
+                Toggle("IPv6 addresses", isOn: $ipv6)
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func addSegment() {
+        let text = newSegment.trimmingCharacters(in: .whitespaces)
+        guard IPv4Range(text) != nil else { return }
+        model.segments.append(ScanSegment(text: text))
+        newSegment = ""
+    }
+}
+
+private struct ReportSettings: View {
+    @AppStorage(Preferences.saveReports) private var saveReports = false
+    @AppStorage(Preferences.reportFolder) private var reportFolder = ""
+    @AppStorage(Preferences.reportFormat) private var reportFormat = "html"
+    @AppStorage(Preferences.reportOverwrite) private var reportOverwrite = true
+    @AppStorage(Preferences.historyDays) private var historyDays = 90
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Save a report after every scan", isOn: $saveReports)
+                LabeledContent("Folder") {
+                    HStack {
+                        Text(reportFolder.isEmpty ? "None" : (reportFolder as NSString).abbreviatingWithTildeInPath)
+                            .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
+                        Button("Choose…", action: chooseFolder)
+                    }
+                }
+                Picker("Format", selection: $reportFormat) {
+                    ForEach(ExportFormat.allCases) { Text($0.label).tag($0.rawValue) }
+                }
+                Toggle("Overwrite the previous report", isOn: $reportOverwrite)
+            } header: {
+                Text("Reports")
+            } footer: {
+                Text("Combine with Rescan automatically for a report every few minutes. Hidden devices are left out.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("History") {
+                Picker("Keep arrivals and departures for", selection: $historyDays) {
+                    ForEach([7, 30, 45, 60, 90, 120, 365], id: \.self) { Text("\($0) days").tag($0) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Choose"
+        if panel.runModal() == .OK, let url = panel.url { reportFolder = url.path }
     }
 }
 

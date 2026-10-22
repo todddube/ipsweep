@@ -121,6 +121,19 @@ enum SocketAddressParser {
         return MACAddress(bytes: bytes[start..<start + 6])
     }
 
+    /// Formats the address in a `sockaddr_in6`, dropping the KAME scope ID that the kernel
+    /// embeds in bytes 2–3 of link-local (`fe80::/10`) routing entries.
+    static func ipv6Address(_ bytes: [UInt8]) -> String? {
+        guard bytes.count >= 24, Int32(bytes[1]) == AF_INET6 else { return nil }
+        var raw = Array(bytes[8..<24])
+        if raw[0] == 0xFE, raw[1] & 0xC0 == 0x80 { raw[2] = 0; raw[3] = 0 }
+        var address = in6_addr()
+        withUnsafeMutableBytes(of: &address) { $0.copyBytes(from: raw) }
+        var text = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
+        guard inet_ntop(AF_INET6, &address, &text, socklen_t(text.count)) != nil else { return nil }
+        return String(nulTerminated: text)
+    }
+
     /// Extracts the address from a `sockaddr_in`. Routing messages may truncate the
     /// trailing zero bytes of masks, so short buffers are zero-padded.
     static func ipv4Address(_ bytes: [UInt8]) -> IPv4? {

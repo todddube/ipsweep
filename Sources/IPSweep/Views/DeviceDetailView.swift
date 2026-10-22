@@ -13,6 +13,7 @@ struct DeviceDetailView: View {
     @Environment(AppModel.self) private var model
     let device: Device
     @Binding var portScanTarget: Device?
+    @Binding var pingTarget: Device?
 
     var body: some View {
         Form {
@@ -30,6 +31,8 @@ struct DeviceDetailView: View {
                 TextField("Custom name", text: binding(\.customName))
                 Toggle("Known device", isOn: Binding(get: { device.isTrusted },
                                                      set: { value in model.update(device.id) { $0.isTrusted = value } }))
+                Toggle("Watch arrivals and departures", isOn: Binding(get: { device.isWatched },
+                                                                      set: { value in model.update(device.id) { $0.isWatched = value } }))
                 Toggle("Hidden", isOn: Binding(get: { device.isHidden },
                                                set: { value in model.update(device.id) { $0.isHidden = value } }))
             }
@@ -41,6 +44,9 @@ struct DeviceDetailView: View {
                 row("Type", device.kind.label)
                 row("Model", device.model)
                 row("Hostname", device.hostname)
+                ForEach(Array(device.ipv6.enumerated()), id: \.offset) { index, address in
+                    row(index == 0 ? "IPv6" : "", address)
+                }
                 row("NetBIOS", device.netbios.map { [$0.name, $0.workgroup].compactMap { $0 }.joined(separator: " · ") })
                 if let latency = device.latency, device.reachability == .ping {
                     row("Latency", String(format: "%.1f ms", latency * 1000))
@@ -56,6 +62,13 @@ struct DeviceDetailView: View {
                     row("Model", upnp.modelName)
                     row("Description", upnp.modelDescription)
                     row("Server", upnp.server)
+                }
+            }
+
+            if let snmp = device.snmp {
+                Section("SNMP") {
+                    row("Name", snmp.name)
+                    row("Description", snmp.description)
                 }
             }
 
@@ -83,6 +96,16 @@ struct DeviceDetailView: View {
                 Button("Scan Ports…") { portScanTarget = device }
             }
 
+            let recent = model.events(for: device.id).prefix(8)
+            if !recent.isEmpty {
+                Section("Recent Activity") {
+                    ForEach(recent) { event in
+                        LabeledContent(event.kind == .left ? "Left" : event.kind == .joined ? "Arrived" : "First seen",
+                                       value: event.date.formatted(date: .abbreviated, time: .shortened))
+                    }
+                }
+            }
+
             Section("Notes") {
                 TextEditor(text: binding(\.notes))
                     .frame(minHeight: 60)
@@ -96,6 +119,7 @@ struct DeviceDetailView: View {
                     Button("VNC") { model.open(device, scheme: "vnc") }
                     Button("SMB") { model.open(device, scheme: "smb") }
                 }
+                Button("Ping…") { pingTarget = device }
                 Button("Wake on LAN") { model.wake(device) }
                     .disabled(device.mac == nil)
                     .help(device.mac == nil ? "The MAC address is unknown" : "Send a magic packet to wake this device")
