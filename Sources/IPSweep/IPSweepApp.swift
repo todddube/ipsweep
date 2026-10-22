@@ -68,6 +68,12 @@ struct AppCommands: Commands {
     let model: AppModel
 
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About IPSweep") { AboutPanel.show() }
+        }
+        CommandGroup(replacing: .help) {
+            Button("Report an Issue…") { NSWorkspace.shared.open(AboutPanel.issuesURL) }
+        }
         CommandGroup(after: .newItem) {
             Button(model.isScanning ? "Stop Scan" : "Scan Now") {
                 model.isScanning ? model.stop() : model.scan()
@@ -99,5 +105,35 @@ struct AppCommands: Commands {
             Button("Update Manufacturer Database") { Task { await model.updateVendors() } }
                 .disabled(model.isUpdatingVendors)
         }
+    }
+}
+
+/// The standard About panel with release date, author, licence and an issue-report link.
+@MainActor
+enum AboutPanel {
+    private static func info(_ key: String) -> String? { Bundle.main.object(forInfoDictionaryKey: key) as? String }
+
+    /// Issue tracker from Info.plist, falling back to the repo URL when unbundled (`swift run`).
+    static var issuesURL: URL {
+        info("IPSweepIssuesURL").flatMap(URL.init(string:)) ?? URL(string: "https://github.com/todddube/ipsweep/issues")!
+    }
+
+    static func show() {
+        let body = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        let centered = NSMutableParagraphStyle()
+        centered.alignment = .center
+        let plain: [NSAttributedString.Key: Any] = [.font: body, .paragraphStyle: centered,
+                                                    .foregroundColor: NSColor.labelColor]
+        var lines = ["By Todd Dube"]
+        if let date = info("IPSweepReleaseDate").flatMap({ try? Date($0, strategy: Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) }) {
+            lines.insert("Released \(date.formatted(date: .long, time: .omitted))", at: 0)
+        }
+        lines.append("Released under the MIT License")
+        let credits = NSMutableAttributedString(string: lines.joined(separator: "\n") + "\n", attributes: plain)
+        var link = plain
+        link[.link] = issuesURL
+        credits.append(NSAttributedString(string: "Report an issue", attributes: link))
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+        NSApp.activate()
     }
 }
