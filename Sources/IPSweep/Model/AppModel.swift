@@ -567,10 +567,17 @@ final class AppModel {
     private func loadVendors() async {
         if let cached = await VendorStore.loadCached() {
             setVendors(cached)
-            // Caches from before MA-M/MA-S support lack mam.csv; fetch it now rather than in 90 days.
-            let hasRefinements = FileManager.default.fileExists(atPath: VendorStore.fileURLs[1].path)
-            if hasRefinements, let updated = VendorStore.lastUpdated,
+            // A cache missing any refinement registry (older versions, or a failed optional
+            // download) is refreshed now rather than when MA-L turns 90 days old.
+            let hasRefinements = VendorStore.fileURLs.dropFirst().allSatisfy {
+                FileManager.default.fileExists(atPath: $0.path)
+            }
+            // Retried at most daily, so an unreachable registry doesn't cost a download per launch.
+            let lastTry = UserDefaults.standard.object(forKey: Preferences.vendorRefreshAttempt) as? Date
+            let triedRecently = lastTry.map { (0..<86_400).contains(Date().timeIntervalSince($0)) } ?? false
+            if hasRefinements || triedRecently, let updated = VendorStore.lastUpdated,
                Date().timeIntervalSince(updated) < VendorStore.maxAge { return }
+            UserDefaults.standard.set(Date(), forKey: Preferences.vendorRefreshAttempt)
         }
         await updateVendors()
     }

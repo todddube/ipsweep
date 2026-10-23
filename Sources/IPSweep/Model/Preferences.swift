@@ -40,6 +40,9 @@ enum Preferences {
     static let reportFormat = "reportFormat"
     static let reportOverwrite = "reportOverwrite"
     static let columnCustomization = "columnCustomization"
+    /// When a cached registry (stale or incomplete) last triggered an automatic refresh;
+    /// throttles retries for missing refinement files to once a day.
+    static let vendorRefreshAttempt = "vendorRefreshAttempt"
 
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
