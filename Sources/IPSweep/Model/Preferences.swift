@@ -40,6 +40,10 @@ enum Preferences {
     static let reportFormat = "reportFormat"
     static let reportOverwrite = "reportOverwrite"
     static let columnCustomization = "columnCustomization"
+    /// ``DeviceViewMode`` raw value for the main window.
+    static let deviceViewMode = "deviceViewMode"
+    /// Seconds between live ping rounds in the main window.
+    static let liveRefreshSeconds = "liveRefreshSeconds"
     /// When a cached registry (stale or incomplete) last triggered an automatic refresh;
     /// throttles retries for missing refinement files to once a day.
     static let vendorRefreshAttempt = "vendorRefreshAttempt"
@@ -71,6 +75,8 @@ enum Preferences {
             saveReports: false,
             reportFormat: "html",
             reportOverwrite: true,
+            deviceViewMode: DeviceViewMode.list.rawValue,
+            liveRefreshSeconds: 5,
         ])
     }
 }

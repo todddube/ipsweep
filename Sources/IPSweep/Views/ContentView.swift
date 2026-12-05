@@ -2,7 +2,7 @@
 //  ContentView.swift
 //  IPSweep · IPSweep
 //
-//  Main window: device table, toolbar, status footer and detail inspector.
+//  Main window: device table or tiles, toolbar, status footer and detail inspector.
 //
 
 import IPSweepCore
@@ -12,6 +12,8 @@ import SwiftUI
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @AppStorage(Preferences.showHiddenDevices) private var showHidden = false
+    @AppStorage(Preferences.deviceViewMode) private var viewMode = DeviceViewMode.list
+    @AppStorage(Preferences.liveRefreshSeconds) private var refreshSeconds = 5
     @State private var sortOrder = [KeyPathComparator(\Device.ip)]
     @State private var showInspector = true
     @State private var showNetworkInfo = false
@@ -26,7 +28,26 @@ struct ContentView: View {
 
     var body: some View {
         @Bindable var model = model
-        DeviceTable(rows: rows, sortOrder: $sortOrder, portScanTarget: $portScanTarget, pingTarget: $pingTarget)
+        // A real container (not Group) so the live loop's task survives switching layouts.
+        VStack(spacing: 0) {
+            switch viewMode {
+            case .list:
+                DeviceTable(rows: rows, sortOrder: $sortOrder, portScanTarget: $portScanTarget, pingTarget: $pingTarget)
+            case .tiles:
+                DeviceTileGrid(rows: rows, portScanTarget: $portScanTarget, pingTarget: $pingTarget)
+            }
+        }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                LiveStatusBar(rows: rows, interval: TimeInterval(refreshSeconds))
+            }
+            // Live pings drive the animations in both layouts while the window is open.
+            .task(id: LiveLoopKey(seconds: refreshSeconds, isPaused: model.live.isPaused)) {
+                guard !model.live.isPaused else { return }
+                // Re-read each round so filter, search and new devices take effect at once.
+                await model.live.run(every: TimeInterval(max(1, refreshSeconds))) {
+                    model.isScanning ? nil : model.visibleDevices(showHidden: showHidden)
+                }
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) { StatusFooter() }
             .inspector(isPresented: $showInspector) {
                 Group {
@@ -59,6 +80,11 @@ struct ContentView: View {
             }
     }
 
+    private struct LiveLoopKey: Equatable {
+        let seconds: Int
+        let isPaused: Bool
+    }
+
     private var subtitle: String {
         guard let interface = model.selectedInterface else { return "Not connected" }
         return "\(interface.displayName) · \(model.scopeDescription)"
@@ -77,6 +103,14 @@ struct ContentView: View {
             .help(model.isScanning ? "Stop the current scan (⌘R)" : "Scan the network now (⌘R)")
         }
         ToolbarItemGroup {
+            Picker("View", selection: $viewMode) {
+                ForEach(DeviceViewMode.allCases) { mode in
+                    Label(mode.label, systemImage: mode.symbolName).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .help("Show devices as a list or as live tiles (⌘1, ⌘2)")
+
             Picker("Interface", selection: Binding(get: { model.selectedInterface?.id },
                                                    set: { model.selectedInterfaceID = $0 })) {
                 ForEach(model.interfaces) { interface in
@@ -138,14 +172,15 @@ struct DeviceTable: View {
     var body: some View {
         @Bindable var model = model
         let duplicates = model.duplicateMACs
+        let live = model.live
+        // Row positions stagger each round's ripples into a wave down the list.
+        let order = Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($1.id, $0) })
         Table(rows, selection: $model.selection, sortOrder: $sortOrder, columnCustomization: $columns) {
             TableColumn("") { device in
-                Circle()
-                    .fill(device.statusColor)
-                    .frame(width: 8, height: 8)
-                    .help(device.statusHelp)
+                LiveStatusDot(device: device, stats: live.stats[device.id],
+                              waveDelay: min(Double(order[device.id] ?? 0) * 0.03, 1.5))
             }
-            .width(14)
+            .width(16)
             .customizationID("status")
             .disabledCustomizationBehavior(.visibility)
 
@@ -206,12 +241,9 @@ struct DeviceTable: View {
             .defaultVisibility(.hidden)
 
             TableColumn("Latency", value: \.latencySortKey) { device in
-                if let latency = device.latency, device.reachability == .ping {
-                    Text(String(format: "%.0f ms", latency * 1000)).monospacedDigit()
-                        .foregroundStyle(Device.latencyColor(latency))
-                }
+                LiveLatencyCell(device: device, stats: live.stats[device.id])
             }
-            .width(min: 60, ideal: 70)
+            .width(min: 110, ideal: 120)
             .customizationID("latency")
 
             TableColumn("Last Seen", value: \.lastSeen) { device in
@@ -221,24 +253,14 @@ struct DeviceTable: View {
             .width(min: 80, ideal: 110)
             .customizationID("lastSeen")
         }
+        .animation(.snappy, value: rows.map(\.id))
         .onChange(of: columns) { DeviceTable.saveColumns(columns) }
         .contextMenu(forSelectionType: Device.ID.self) { ids in
             DeviceContextMenu(ids: ids, portScanTarget: $portScanTarget, pingTarget: $pingTarget)
         } primaryAction: { ids in
             if let id = ids.first, let device = model.records[id] { model.open(device, scheme: "http") }
         }
-        .overlay {
-            if rows.isEmpty {
-                if model.isScanning {
-                    ProgressView("Scanning…")
-                } else if !model.searchText.isEmpty {
-                    ContentUnavailableView.search(text: model.searchText)
-                } else {
-                    ContentUnavailableView("No Devices", systemImage: "network",
-                                           description: Text("Click Scan to look for devices on your network."))
-                }
-            }
-        }
+        .overlay { EmptyDevicesView(isEmpty: rows.isEmpty) }
     }
 
     private static func loadColumns() -> TableColumnCustomization<Device> {
@@ -322,6 +344,9 @@ struct StatusFooter: View {
             Spacer()
             Text("\(model.onlineCount) online · \(model.records.count) known")
             Text(model.vendorStatus).foregroundStyle(.tertiary)
+            Text(AppVersion.label)
+                .foregroundStyle(.tertiary)
+                .help(["IPSweep \(AppVersion.label)", AppVersion.buildDetails].compactMap { $0 }.joined(separator: "\n"))
         }
         .font(.callout)
         .foregroundStyle(.secondary)
@@ -351,7 +376,8 @@ extension Device {
     var vendorLabel: String { vendor ?? "" }
     var hostnameLabel: String { hostname ?? "" }
     var ipv6Label: String { ipv6.first ?? "" }
-    /// Sorts unreachable or unmeasured devices last.
+    /// Sorts unreachable or unmeasured devices last. Uses the last scan's latency, not the live
+    /// value the cell shows, so a sorted list doesn't reshuffle every ping round.
     var latencySortKey: Double { reachability == .ping ? latency ?? .infinity : .infinity }
 
     /// Green under 50 ms, orange under 250 ms, red beyond: LAN replies are normally a few ms.

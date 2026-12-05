@@ -31,7 +31,11 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>IPSweepReleaseDate</key>
-	<string>2026-10-22</string>
+	<string>2026-12-05</string>
+	<key>IPSweepBuildCommit</key>
+	<string>$(IPSWEEP_BUILD_COMMIT)</string>
+	<key>IPSweepBuildDate</key>
+	<string>$(IPSWEEP_BUILD_DATE)</string>
 	<key>IPSweepIssuesURL</key>
 	<string>https://github.com/todddube/ipsweep/issues</string>
 	<key>NSHumanReadableCopyright</key>

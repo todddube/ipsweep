@@ -32,8 +32,8 @@ settings:
     DEAD_CODE_STRIPPING: YES
 
     # --- Versioning and deployment target: the Makefile reads these too, so both build paths match
-    MARKETING_VERSION: "0.10.1"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "0.11.0"
+    CURRENT_PROJECT_VERSION: "3"
 
     # Signed to run locally; set DEVELOPMENT_TEAM to sign with your own identity.
     CODE_SIGN_STYLE: Manual

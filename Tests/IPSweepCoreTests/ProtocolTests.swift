@@ -29,6 +29,15 @@ struct ProtocolTests {
         #expect(!ICMPPinger.isEchoReply(ArraySlice(foreign)))
     }
 
+    @Test func icmpReplyMatchingChecksNonce() {
+        var reply = ICMPPinger.echoRequest(identifier: 1, sequence: 1, nonce: 0x0102_0304_0506_0708)
+        reply[0] = 0
+        #expect(ICMPPinger.isEchoReply(ArraySlice(reply), nonce: 0x0102_0304_0506_0708))
+        // Another sweep's reply to the same host carries a different nonce.
+        #expect(!ICMPPinger.isEchoReply(ArraySlice(reply), nonce: 0x0102_0304_0506_0709))
+        #expect(!ICMPPinger.isEchoReply(ArraySlice(reply.dropLast(3)), nonce: 0x0102_0304_0506_0708))
+    }
+
     @Test func netbiosWildcardEncoding() {
         let encoded = NetBIOS.encodeName("*")
         #expect(encoded.count == 32)

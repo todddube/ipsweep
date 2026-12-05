@@ -63,9 +63,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// File menu scan/export items and the Devices menu.
+/// File menu scan/export items, the View menu's layout choice and the Devices menu.
 struct AppCommands: Commands {
     let model: AppModel
+    @AppStorage(Preferences.deviceViewMode) private var viewMode = DeviceViewMode.list
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
@@ -93,6 +94,14 @@ struct AppCommands: Commands {
                 Button("Custom Names and Notes…") { model.importAnnotations() }
             }
         }
+        CommandGroup(before: .toolbar) {
+            Picker("Show Devices As", selection: $viewMode) {
+                Text("List").tag(DeviceViewMode.list).keyboardShortcut("1")
+                Text("Tiles").tag(DeviceViewMode.tiles).keyboardShortcut("2")
+            }
+            .pickerStyle(.inline)
+            Divider()
+        }
         CommandMenu("Devices") {
             Button("Mark All Online Devices as Known") { model.trustAllOnline() }
             Button("Mark All Devices as Unknown") { model.clearKnownFlags() }
@@ -108,7 +117,37 @@ struct AppCommands: Commands {
     }
 }
 
-/// The standard About panel with release date, author, licence and an issue-report link.
+/// Version and build details from Info.plist, for the About panel and the status bar.
+enum AppVersion {
+    /// Info.plist value, or nil when missing or left as an unexpanded/empty build placeholder.
+    private static func info(_ key: String) -> String? {
+        guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String,
+              !value.isEmpty, !value.hasPrefix("$(") else { return nil }
+        return value
+    }
+
+    static var version: String? { info("CFBundleShortVersionString") }
+    static var build: String? { info("CFBundleVersion") }
+    /// Short git hash the app was built from; ends in "-dirty" for uncommitted changes.
+    static var commit: String? { info("IPSweepBuildCommit") }
+    static var buildDate: Date? { info("IPSweepBuildDate").flatMap { try? Date($0, strategy: .iso8601) } }
+
+    /// "v0.11.0 (3)", or "Development build" when run unbundled from `swift run`.
+    static var label: String {
+        guard let version else { return "Development build" }
+        return build.map { "v\(version) (\($0))" } ?? "v\(version)"
+    }
+
+    /// "Commit abc1234 · Built Dec 5, 2026 at 9:30 AM", or nil when neither was stamped.
+    static var buildDetails: String? {
+        let parts = [commit.map { "Commit \($0)" },
+                     buildDate.map { "Built \($0.formatted(date: .abbreviated, time: .shortened))" }]
+            .compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+/// The standard About panel with release date, build details, author, licence and an issue-report link.
 @MainActor
 enum AboutPanel {
     private static func info(_ key: String) -> String? { Bundle.main.object(forInfoDictionaryKey: key) as? String }
@@ -125,6 +164,7 @@ enum AboutPanel {
         let plain: [NSAttributedString.Key: Any] = [.font: body, .paragraphStyle: centered,
                                                     .foregroundColor: NSColor.labelColor]
         var lines = ["By Todd Dube"]
+        if let details = AppVersion.buildDetails { lines.insert(details, at: 0) }
         if let date = info("IPSweepReleaseDate").flatMap({ try? Date($0, strategy: Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) }) {
             lines.insert("Released \(date.formatted(date: .long, time: .omitted))", at: 0)
         }

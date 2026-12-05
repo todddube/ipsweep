@@ -15,6 +15,7 @@
 		15A4DF26FC14111BA7C20A26 /* ToolViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBF200B8A93C83D3DA498C66 /* ToolViews.swift */; };
 		17DB6FBAAA79C0EA99271B62 /* SNMP.swift in Sources */ = {isa = PBXBuildFile; fileRef = A129596A6F761C195987BC93 /* SNMP.swift */; };
 		1DA897CD8606D4269DAA8079 /* ParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54FF3222657BCB6F252C58AC /* ParityTests.swift */; };
+		288127DDC87F9AF0F7132E70 /* DeviceTileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A493D6E4178AE4FD4126B330 /* DeviceTileView.swift */; };
 		2AD12CFD82620C19F90EBEA9 /* NameResolution.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DCCCB90FFF06EE78AF6586F /* NameResolution.swift */; };
 		34C10F0712FB3D7C24B0AE57 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86CA542AF704CE4BBD96A5ED /* HistoryView.swift */; };
 		34C7A9660B0FF3ECC67FB940 /* ProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4AB7A71324CBA85B66E861F /* ProtocolTests.swift */; };
@@ -32,6 +33,7 @@
 		ADB09B36D3EC366124590B4B /* DHCPLeases.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD410BD641C7BCF6110DD18 /* DHCPLeases.swift */; };
 		B06CECAB532F8964054B7C06 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9095CDB60B5AD0BFE23BBE69 /* AppModel.swift */; };
 		B17822117EC0FC9B32662F96 /* ModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19C7FC30BD600FFA71655F95 /* ModelTests.swift */; };
+		B25C08B6EA4E4F15BA89E1D5 /* LiveViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F718747A390DCABB0AE8F94 /* LiveViews.swift */; };
 		B7C222101AA1880493633AB7 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CF0BC50055FB6AC8AA735C3 /* ContentView.swift */; };
 		BA2596BEFFB2A15B8179D8C9 /* IPSweepCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 22EB5055D2787847855F8B94 /* IPSweepCore.framework */; };
 		BC32F8F892A6B7AE0366ABE2 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B89B178C4D0D38A27F78F523 /* Preferences.swift */; };
@@ -45,6 +47,7 @@
 		E762CC1703F654F92AC4A0E6 /* DeviceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 063E5E243DC534450B5FB5FC /* DeviceStore.swift */; };
 		EAEFEEE0EF41D6D3B96931C2 /* Blocking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CF4C6EEC1063229F5D068B1 /* Blocking.swift */; };
 		ED4FBD84C0BD1AA7D96329B3 /* AuxiliaryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80A16C92DAE06EA751ED494F /* AuxiliaryViews.swift */; };
+		F843D8F07B4F7301D7AEF7FA /* LiveMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDC04C124B22E2FCEA69C5D5 /* LiveMonitor.swift */; };
 		F951C8275231FB52C0BDCF67 /* KnownPorts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03CAA4579C2CD0F289E8E024 /* KnownPorts.swift */; };
 		FE2FDF040BF75AA0C3D0E963 /* VendorDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A06162BE7E35726427D3DA82 /* VendorDatabase.swift */; };
 		FFAB270E36D534A5B97620C8 /* NetworkScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 158CCE033690B54103F965F6 /* NetworkScanner.swift */; };
@@ -103,8 +106,10 @@
 		86CA542AF704CE4BBD96A5ED /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		8CC00F00729D52C552AECCEA /* DeviceList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceList.swift; sourceTree = "<group>"; };
 		9095CDB60B5AD0BFE23BBE69 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		9F718747A390DCABB0AE8F94 /* LiveViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveViews.swift; sourceTree = "<group>"; };
 		A06162BE7E35726427D3DA82 /* VendorDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VendorDatabase.swift; sourceTree = "<group>"; };
 		A129596A6F761C195987BC93 /* SNMP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SNMP.swift; sourceTree = "<group>"; };
+		A493D6E4178AE4FD4126B330 /* DeviceTileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceTileView.swift; sourceTree = "<group>"; };
 		A4AB7A71324CBA85B66E861F /* ProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolTests.swift; sourceTree = "<group>"; };
 		ABD410BD641C7BCF6110DD18 /* DHCPLeases.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DHCPLeases.swift; sourceTree = "<group>"; };
 		B74787B0805BCBA67365ADF4 /* IPv4Range.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPv4Range.swift; sourceTree = "<group>"; };
@@ -117,6 +122,7 @@
 		E728AF42A756D4284B2B2552 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		E970CA61361DF2101B7B2084 /* RoutingTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutingTable.swift; sourceTree = "<group>"; };
 		EBF200B8A93C83D3DA498C66 /* ToolViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolViews.swift; sourceTree = "<group>"; };
+		EDC04C124B22E2FCEA69C5D5 /* LiveMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveMonitor.swift; sourceTree = "<group>"; };
 		F713CE010A99E9F32852E158 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -218,7 +224,9 @@
 				80A16C92DAE06EA751ED494F /* AuxiliaryViews.swift */,
 				2CF0BC50055FB6AC8AA735C3 /* ContentView.swift */,
 				08A72B103FFDA5E36B245D72 /* DeviceDetailView.swift */,
+				A493D6E4178AE4FD4126B330 /* DeviceTileView.swift */,
 				86CA542AF704CE4BBD96A5ED /* HistoryView.swift */,
+				9F718747A390DCABB0AE8F94 /* LiveViews.swift */,
 				21E1EC32B533F6C5C4F2EF37 /* PortScanView.swift */,
 				EBF200B8A93C83D3DA498C66 /* ToolViews.swift */,
 			);
@@ -248,6 +256,7 @@
 			children = (
 				9095CDB60B5AD0BFE23BBE69 /* AppModel.swift */,
 				063E5E243DC534450B5FB5FC /* DeviceStore.swift */,
+				EDC04C124B22E2FCEA69C5D5 /* LiveMonitor.swift */,
 				B89B178C4D0D38A27F78F523 /* Preferences.swift */,
 				286C7D0D8076C38BBD37EE75 /* SystemServices.swift */,
 			);
@@ -465,8 +474,11 @@
 				B7C222101AA1880493633AB7 /* ContentView.swift in Sources */,
 				5C3B416D755CBC24A81EBF17 /* DeviceDetailView.swift in Sources */,
 				E762CC1703F654F92AC4A0E6 /* DeviceStore.swift in Sources */,
+				288127DDC87F9AF0F7132E70 /* DeviceTileView.swift in Sources */,
 				34C10F0712FB3D7C24B0AE57 /* HistoryView.swift in Sources */,
 				CBD8891E30C50D868B476402 /* IPSweepApp.swift in Sources */,
+				F843D8F07B4F7301D7AEF7FA /* LiveMonitor.swift in Sources */,
+				B25C08B6EA4E4F15BA89E1D5 /* LiveViews.swift in Sources */,
 				0E855E4D5DBFEF62F00D0D03 /* PortScanView.swift in Sources */,
 				BC32F8F892A6B7AE0366ABE2 /* Preferences.swift in Sources */,
 				9D9C06985C86F18458AECA02 /* SystemServices.swift in Sources */,
@@ -566,6 +578,10 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.todddube.ipsweep-cli";
 				PRODUCT_NAME = "ipsweep-cli";
 				SDKROOT = macosx;
@@ -609,7 +625,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
@@ -631,7 +647,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.10.1;
+				MARKETING_VERSION = 0.11.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -651,6 +667,10 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.todddube.ipsweep-cli";
 				PRODUCT_NAME = "ipsweep-cli";
@@ -719,7 +739,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
@@ -735,7 +755,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.10.1;
+				MARKETING_VERSION = 0.11.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = NO;
@@ -760,6 +780,10 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.todddube.IPSweep;
 				PRODUCT_NAME = IPSweep;
 				SDKROOT = macosx;
@@ -778,6 +802,10 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.todddube.IPSweep;
 				PRODUCT_NAME = IPSweep;
 				SDKROOT = macosx;
@@ -795,6 +823,10 @@
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.todddube.IPSweepCoreTests;
 				SDKROOT = macosx;
 			};
@@ -810,6 +842,10 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 					"@loader_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.todddube.IPSweepCoreTests;
 				SDKROOT = macosx;

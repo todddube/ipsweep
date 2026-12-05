@@ -136,6 +136,7 @@ private struct GeneralSettings: View {
     @AppStorage(Preferences.notifyWatched) private var notifyWatched = true
     @AppStorage(Preferences.notifyDepartures) private var notifyDepartures = false
     @AppStorage(Preferences.showHiddenDevices) private var showHidden = false
+    @AppStorage(Preferences.liveRefreshSeconds) private var liveRefreshSeconds = 5
 
     var body: some View {
         Form {
@@ -156,6 +157,9 @@ private struct GeneralSettings: View {
                 Toggle("Show in menu bar", isOn: $showMenuBarExtra)
                 Toggle("Show online count on Dock icon", isOn: $showDockBadge)
                 Toggle("Show hidden devices", isOn: $showHidden)
+                Picker("Live pings every", selection: $liveRefreshSeconds) {
+                    ForEach([2, 5, 10, 30, 60], id: \.self) { Text("\($0) seconds").tag($0) }
+                }
             }
         }
         .formStyle(.grouped)

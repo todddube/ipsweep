@@ -236,8 +236,15 @@ public struct NetworkScanner: Sendable {
 
     /// Sends one ICMP echo to `host`; returns the round-trip time, or nil on timeout.
     public static func ping(_ host: IPv4, timeout: TimeInterval = 1.0) async throws -> TimeInterval? {
+        try await ping([host], timeout: timeout)[host]
+    }
+
+    /// Sends one ICMP echo to each of `hosts` over a single socket.
+    /// - Returns: Round-trip times for the hosts that replied within `timeout`.
+    /// - Throws: ``SocketError`` when the ICMP socket cannot be created.
+    public static func ping(_ hosts: [IPv4], timeout: TimeInterval = 1.0) async throws -> [IPv4: TimeInterval] {
         try await Blocking.run { token in
-            Result { try ICMPPinger.sweep([host], timeout: timeout, token: token)[host] }
+            Result { try ICMPPinger.sweep(hosts, timeout: timeout, token: token) }
         }.get()
     }
 

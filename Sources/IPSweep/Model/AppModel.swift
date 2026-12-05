@@ -84,6 +84,9 @@ final class AppModel {
     private(set) var vendorStatus = "Loading manufacturer database…"
     private(set) var isUpdatingVendors = false
 
+    /// Heartbeat pings behind the main window's live animations; runs while the window is open.
+    let live = LiveMonitor()
+
     private let store = DeviceStore()
     /// When the first complete scan finished; devices first seen later count as new.
     private(set) var baselineDate: Date?

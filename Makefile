@@ -9,6 +9,9 @@ APP_NAME    := IPSweep
 # Makefile stamp identical bundles.
 VERSION     := $(shell awk -F'"' '/MARKETING_VERSION:/ {print $$2; exit}' project.yml)
 BUILD       := $(shell awk -F'"' '/CURRENT_PROJECT_VERSION:/ {print $$2; exit}' project.yml)
+# Stamped into Info.plist for the About panel and status bar; "-dirty" marks uncommitted changes.
+COMMIT      := $(shell git rev-parse --short HEAD 2>/dev/null)$(shell git diff --quiet HEAD 2>/dev/null || echo -dirty)
+BUILD_DATE  := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 MIN_MACOS   := $(shell awk -F'"' '/MACOSX_DEPLOYMENT_TARGET:/ {print $$2; exit}' project.yml)
 XCODE       ?= $(firstword $(wildcard /Applications/Xcode.app /Applications/Xcode-beta.app))
 export DEVELOPER_DIR ?= $(XCODE)/Contents/Developer
@@ -46,6 +49,7 @@ app: $(BUILD_DIR)/AppIcon.icns
 	cp "$(BIN_DIR)/$(APP_NAME)" "$(APP)/Contents/MacOS/$(APP_NAME)"
 	sed -e 's/$$(MARKETING_VERSION)/$(VERSION)/' -e 's/$$(CURRENT_PROJECT_VERSION)/$(BUILD)/' \
 		-e 's/$$(MACOSX_DEPLOYMENT_TARGET)/$(MIN_MACOS)/' -e 's/$$(EXECUTABLE_NAME)/$(APP_NAME)/' -e 's/$$(PRODUCT_BUNDLE_IDENTIFIER)/com.todddube.$(APP_NAME)/' \
+		-e 's/$$(IPSWEEP_BUILD_COMMIT)/$(COMMIT)/' -e 's/$$(IPSWEEP_BUILD_DATE)/$(BUILD_DATE)/' \
 		Packaging/Info.plist > "$(APP)/Contents/Info.plist"
 	cp $(BUILD_DIR)/AppIcon.icns "$(APP)/Contents/Resources/AppIcon.icns"
 	codesign --force --sign - --timestamp=none "$(APP)"
