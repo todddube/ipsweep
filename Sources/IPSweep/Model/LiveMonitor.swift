@@ -119,9 +119,14 @@ final class LiveMonitor {
             let owners = Dictionary(grouping: devices, by: \.ip).mapValues { group in
                 group.max { ($0.isOnline ? 1 : 0, $0.lastSeen) < ($1.isOnline ? 1 : 0, $1.lastSeen) }!.id
             }
-            // Other records at that IP keep their history frozen rather than logging timeouts.
-            for device in devices where owners[device.ip] == device.id {
-                stats[device.id, default: Stats()].record(replies[device.ip])
+            // Other records at that IP drop their live history and fall back to what the scan
+            // says, rather than logging timeouts or keeping a reply that was really the owner's.
+            for device in devices {
+                if owners[device.ip] == device.id {
+                    stats[device.id, default: Stats()].record(replies[device.ip])
+                } else {
+                    stats[device.id] = nil
+                }
             }
             lastRound = Date()
             failure = nil
