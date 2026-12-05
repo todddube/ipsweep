@@ -181,11 +181,14 @@ struct RippleRing: View {
     }
 }
 
-/// Recent ping replies as bars, newest on the right; a short red tick marks a timeout.
+/// Recent ping replies as bars, newest on the right; a short tick marks a timeout,
+/// red unless the device is known to ignore ping.
 struct Sparkline: View {
     let samples: [TimeInterval?]
     /// Bar positions across the width; fewer makes wider bars.
     var slots = LiveMonitor.Stats.capacity
+    /// Draws timeouts in grey rather than red, for devices known to ignore ping.
+    var timeoutsAreExpected = false
 
     var body: some View {
         Canvas { context, size in
@@ -208,7 +211,7 @@ struct Sparkline: View {
                                  with: .color(Device.latencyColor(sample).opacity(isNewest ? 1 : 0.55)))
                 } else {
                     let rect = CGRect(x: x + 1, y: size.height - 4, width: max(1, slot - 2), height: 4)
-                    context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(.red.opacity(isNewest ? 1 : 0.6)))
+                    context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(timeoutsAreExpected ? .secondary.opacity(0.35) : .red.opacity(isNewest ? 1 : 0.6)))
                 }
             }
         }
@@ -256,7 +259,7 @@ struct LiveLatencyCell: View {
     var body: some View {
         let state = LiveState(device: device, stats: stats)
         HStack(spacing: 8) {
-            Sparkline(samples: stats?.samples ?? [], slots: 12)
+            Sparkline(samples: stats?.samples ?? [], slots: 12, timeoutsAreExpected: state == .silent)
                 .frame(width: 48, height: 12)
             Group {
                 switch state {

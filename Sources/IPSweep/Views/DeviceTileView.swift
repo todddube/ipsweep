@@ -120,7 +120,7 @@ private struct DeviceTile: View {
                 }
             }
             .frame(height: 15, alignment: .leading)
-            Sparkline(samples: stats?.samples ?? [])
+            Sparkline(samples: stats?.samples ?? [], timeoutsAreExpected: state == .silent)
                 .frame(height: 16)
         }
         .frame(minHeight: 150, alignment: .top)
@@ -163,9 +163,9 @@ private struct DeviceTile: View {
         [LiveState(device: device, stats: stats).help(for: device), device.hostname, device.mac.map { "MAC \($0)" }].compactMap { $0 }.joined(separator: "\n")
     }
 
-    /// Loss is only news for a device that is up, or was until just now.
+    /// Loss is only news for a device that answers ping; one that ignores it always "loses".
     private func visibleLoss(_ state: LiveState) -> Double? {
-        guard state != .offline, let loss = stats?.loss, loss > 0 else { return nil }
+        guard state != .offline, state != .silent, let loss = stats?.loss, loss > 0 else { return nil }
         return loss
     }
 
