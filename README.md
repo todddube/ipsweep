@@ -8,8 +8,36 @@ It is built on native macOS networking APIs with no third-party dependencies. De
 classification, port lists and UI are original to this project, and manufacturer names
 come from the public IEEE OUI registry.
 
+## Screenshots
+
+Click any screenshot to open it full size.
+
+<table>
+  <tr>
+    <td align="center"><a href="docs/screenshots/tiles.png"><img src="docs/screenshots/tiles.png" width="400" alt="Tile view with live ping ripples and sparklines"></a><br><sub>Tiles: live pings, latency and sparklines</sub></td>
+    <td align="center"><a href="docs/screenshots/list.png"><img src="docs/screenshots/list.png" width="400" alt="List view with the device inspector"></a><br><sub>List with the device inspector</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/ping.png"><img src="docs/screenshots/ping.png" width="400" alt="Ping tool sheet"></a><br><sub>Ping tool</sub></td>
+    <td align="center"><a href="docs/screenshots/history.png"><img src="docs/screenshots/history.png" width="400" alt="History window"></a><br><sub>History of arrivals and departures</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="400" alt="General settings"></a><br><sub>Settings</sub></td>
+    <td align="center"><a href="docs/screenshots/about.png"><img src="docs/screenshots/about.png" width="400" alt="About panel with version and build details"></a><br><sub>About: version, commit and build date</sub></td>
+  </tr>
+</table>
+
 ## Features
 
+- **List or Tiles:** switch from the toolbar or with ⌘1 / ⌘2. Tiles are compact cards with
+  the name, IP, hostname, manufacturer and model, badges, the latest latency and a reply
+  sparkline.
+- **Live pings:** while the window is open, the visible devices are pinged every few seconds
+  (2–60 s, Settings ▸ General). Replies ripple across the tiles and down the list's status
+  dots as a wave; latency rolls to each new value beside a mini sparkline, and devices that
+  stop answering turn red. A status bar shows how many are replying, the average latency and
+  a countdown to the next round, with pause. Live pings pause during a full scan, never
+  change history, and respect Reduce Motion.
 - **Fast subnet sweep:** unprivileged ICMP echo over a single socket, with retries. Hosts
   that ignore ping are confirmed with TCP connects or found through the ARP cache.
 - **Scan ranges:** the local subnet plus any number of extra ranges (CIDR, `a.b.c.d-e.f.g.h`
@@ -37,6 +65,8 @@ come from the public IEEE OUI registry.
   every scan. **Import** device lists (`IP [MAC] [name]` per line), saved JSON scans, and
   custom names and notes (a portable plist).
 - **Customisable table:** show, hide and reorder columns, including Hostname, IPv6 and Latency.
+- **Version info:** the status bar shows the version and build; hover for the commit and build
+  date, which also appear in the About panel.
 - **`ipsweep-cli`**, a terminal front end that uses the same engine.
 
 ## Requirements
@@ -83,6 +113,9 @@ make icon         # re-render the app icon into the asset catalog
 make install      # copies IPSweep.app into /Applications
 ```
 
+`make app` and `make install` stamp the git commit (with `-dirty` for uncommitted changes)
+and the build time into `Info.plist`; Xcode builds leave them out.
+
 The first scan triggers macOS's Local Network permission prompt; allow it.
 
 ### CLI
@@ -115,13 +148,14 @@ In practice:
 
 ```
 Sources/IPSweepCore/   scanning engine (no UI): addressing, discovery, model, export
-Sources/IPSweep/       SwiftUI app: AppModel, persistence, views, Assets.xcassets
+Sources/IPSweep/       SwiftUI app: AppModel, LiveMonitor, persistence, views, Assets.xcassets
 Sources/ipsweep-cli/   terminal front end
 Tests/                 swift-testing unit tests for parsers and model logic
 Packaging/Info.plist   bundle metadata (Local Network usage, Bonjour service types)
 project.yml            XcodeGen spec for IPSweep.xcodeproj
 Package.swift          SwiftPM manifest (same sources)
 Scripts/make-icon.swift  renders the app icon
+docs/screenshots/      README screenshots
 ```
 
 Device history lives in `~/Library/Application Support/IPSweep/devices.json`; the OUI
