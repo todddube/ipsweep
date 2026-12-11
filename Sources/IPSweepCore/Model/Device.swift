@@ -47,6 +47,10 @@ public struct Device: Identifiable, Hashable, Sendable, Codable {
     // MARK: User annotations
 
     public var customName: String?
+    /// The user's choice of type; wins over ``DeviceClassifier`` when set.
+    public var customKind: DeviceKind?
+    /// Where the device lives, such as "Office" or "Upstairs hallway".
+    public var location: String?
     public var notes: String?
     /// The user has marked this device as known; new-device alerts skip it.
     public var isTrusted = false
@@ -60,7 +64,7 @@ public struct Device: Identifiable, Hashable, Sendable, Codable {
     private enum CodingKeys: String, CodingKey {
         case id, ip, mac, vendor, hostname, netbios, services, upnp, snmp, ipv6, openPorts, latency
         case reachability, kind, isGateway, isThisMac, firstSeen, lastSeen
-        case customName, notes, isTrusted, isHidden, isWatched, isManual
+        case customName, customKind, location, notes, isTrusted, isHidden, isWatched, isManual
     }
 
     /// Decodes leniently: fields added in later versions fall back to their defaults, so
@@ -87,6 +91,8 @@ public struct Device: Identifiable, Hashable, Sendable, Codable {
         firstSeen = try c.decodeIfPresent(Date.self, forKey: .firstSeen) ?? now
         lastSeen = try c.decodeIfPresent(Date.self, forKey: .lastSeen) ?? firstSeen
         customName = try c.decodeIfPresent(String.self, forKey: .customName)
+        customKind = try? c.decodeIfPresent(DeviceKind.self, forKey: .customKind)
+        location = try c.decodeIfPresent(String.self, forKey: .location)
         notes = try c.decodeIfPresent(String.self, forKey: .notes)
         isTrusted = try c.decodeIfPresent(Bool.self, forKey: .isTrusted) ?? false
         isHidden = try c.decodeIfPresent(Bool.self, forKey: .isHidden) ?? false
@@ -119,6 +125,27 @@ public struct Device: Identifiable, Hashable, Sendable, Codable {
         if let hostname { return Device.shortHostname(hostname) }
         if let vendor { return "\(vendor) device" }
         return ip.description
+    }
+
+    /// The name the device would show without a custom name; pre-fills the Name field.
+    public var detectedName: String {
+        var copy = self
+        copy.customName = nil
+        return copy.displayName
+    }
+
+    /// The type the classifier picks from scan evidence, ignoring the user's choice.
+    public var detectedKind: DeviceKind {
+        var copy = self
+        copy.customKind = nil
+        return DeviceClassifier.classify(copy)
+    }
+
+    /// What to store for the Name field's text: nil when it is empty or matches the detected
+    /// name, so an untouched name keeps following what scans discover.
+    public static func customName(from text: String, detected: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed == detected ? nil : trimmed
     }
 
     /// The user-facing Bonjour instance name, preferring services that name the
@@ -194,7 +221,7 @@ public struct Device: Identifiable, Hashable, Sendable, Codable {
         if !other.openPorts.isEmpty { openPorts = other.openPorts }
         latency = other.latency
         reachability = other.reachability
-        kind = other.kind == .unknown ? kind : other.kind
+        kind = customKind ?? (other.kind == .unknown ? kind : other.kind)
         isGateway = other.isGateway
         isThisMac = other.isThisMac
         lastSeen = max(lastSeen, other.lastSeen)

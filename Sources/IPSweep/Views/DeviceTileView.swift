@@ -29,7 +29,8 @@ struct DeviceTileGrid: View {
                                isNew: model.isNew(device),
                                waveDelay: min(Double(index) * 0.03, 1.5))
                         .onTapGesture { select(device) }
-                        .simultaneousGesture(TapGesture(count: 2).onEnded { model.open(device, scheme: "http") })
+                        // Double-click edits the device; Open in Browser is in the context menu.
+                        .simultaneousGesture(TapGesture(count: 2).onEnded { model.editingDeviceID = device.id })
                         .contextMenu {
                             DeviceContextMenu(ids: model.selection.contains(device.id) ? model.selection : [device.id],
                                               portScanTarget: $portScanTarget, pingTarget: $pingTarget)
@@ -115,8 +116,8 @@ private struct DeviceTile: View {
                 if device.isGateway { Badge(text: "Gateway") }
                 if device.isThisMac { Badge(text: "This Mac") }
                 if isNew { Badge(text: "New", tint: .orange) }
-                if let loss = visibleLoss(state) {
-                    Badge(text: "\(Int((loss * 100).rounded()))% loss", tint: loss > 0.2 ? .red : .orange)
+                if let (loss, grade) = visibleLoss(state) {
+                    Badge(text: "\(Int((loss * 100).rounded()))% loss", tint: grade.color)
                 }
             }
             .frame(height: 15, alignment: .leading)
@@ -164,9 +165,9 @@ private struct DeviceTile: View {
     }
 
     /// Loss is only news for a device that answers ping; one that ignores it always "loses".
-    private func visibleLoss(_ state: LiveState) -> Double? {
-        guard state != .offline, state != .silent, let loss = stats?.loss, loss > 0 else { return nil }
-        return loss
+    private func visibleLoss(_ state: LiveState) -> (Double, LatencyGrade)? {
+        guard state != .offline, state != .silent, let stats, let grade = stats.lossGrade else { return nil }
+        return (stats.loss, grade)
     }
 
     private func icon(state: LiveState, tint: Color) -> some View {
@@ -190,13 +191,17 @@ private struct DeviceTile: View {
     @ViewBuilder
     private func latencyText(_ state: LiveState) -> some View {
         switch state {
-        case .reply(let rtt):
+        case .reply(let rtt, let grade):
             Text("\(rtt * 1000, format: .number.precision(.fractionLength(rtt < 0.01 ? 1 : 0))) ms")
                 .font(.callout.weight(.semibold))
                 .monospacedDigit()
-                .foregroundStyle(Device.latencyColor(rtt))
+                .foregroundStyle(grade.color)
                 .contentTransition(.numericText(value: rtt))
                 .animation(.snappy, value: rtt)
+        case .missed:
+            Text("Missed")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.orange)
         case .lost:
             Label("No reply", systemImage: "exclamationmark.triangle.fill")
                 .font(.caption.weight(.semibold))

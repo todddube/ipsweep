@@ -72,6 +72,15 @@ struct ContentView: View {
                 PingView(device: device)
             }
             .sheet(isPresented: $showAddDevice) { AddDeviceView() }
+            .sheet(isPresented: Binding(get: { model.editingDeviceID != nil },
+                                        set: { if !$0 { model.editingDeviceID = nil } })) {
+                if let id = model.editingDeviceID, let device = model.records[id] {
+                    DeviceEditSheet(device: device)
+                } else {
+                    // The record was removed or re-keyed by a scan; close rather than strand an empty sheet.
+                    Color.clear.frame(width: 1, height: 1).onAppear { model.editingDeviceID = nil }
+                }
+            }
             .alert("IPSweep", isPresented: Binding(get: { model.alertMessage != nil },
                                                    set: { if !$0 { model.alertMessage = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -258,7 +267,8 @@ struct DeviceTable: View {
         .contextMenu(forSelectionType: Device.ID.self) { ids in
             DeviceContextMenu(ids: ids, portScanTarget: $portScanTarget, pingTarget: $pingTarget)
         } primaryAction: { ids in
-            if let id = ids.first, let device = model.records[id] { model.open(device, scheme: "http") }
+            // Double-click edits the device; Open in Browser is in the context menu.
+            if ids.count == 1, let id = ids.first { model.editingDeviceID = id }
         }
         .overlay { EmptyDevicesView(isEmpty: rows.isEmpty) }
     }
@@ -283,6 +293,8 @@ struct DeviceContextMenu: View {
     var body: some View {
         let devices = ids.compactMap { model.records[$0] }
         if devices.count == 1, let device = devices.first {
+            Button("Rename / Edit Details…") { model.editingDeviceID = device.id }
+            Divider()
             Button("Open in Browser") { model.open(device, scheme: "http") }
             Button("Ping…") { pingTarget = device }
             Button("Scan Ports…") { portScanTarget = device }
@@ -356,6 +368,17 @@ struct StatusFooter: View {
     }
 }
 
+/// The colour a live latency or loss figure is drawn in.
+extension LatencyGrade {
+    var color: Color {
+        switch self {
+        case .good: .green
+        case .fair: .orange
+        case .poor: .red
+        }
+    }
+}
+
 /// A small capsule label such as "Gateway" or "New".
 struct Badge: View {
     let text: String
@@ -380,14 +403,8 @@ extension Device {
     /// value the cell shows, so a sorted list doesn't reshuffle every ping round.
     var latencySortKey: Double { reachability == .ping ? latency ?? .infinity : .infinity }
 
-    /// Green under 50 ms, orange under 250 ms, red beyond: LAN replies are normally a few ms.
-    static func latencyColor(_ latency: TimeInterval) -> Color {
-        switch latency {
-        case ..<0.05: .green
-        case ..<0.25: .orange
-        default: .red
-        }
-    }
+    /// A single reply's colour: green, orange or red by the thresholds on ``PingHistory``.
+    static func latencyColor(_ latency: TimeInterval) -> Color { LatencyGrade(latency).color }
 
     var statusColor: Color {
         switch reachability {

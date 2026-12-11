@@ -81,7 +81,13 @@ struct DeviceStore {
         do {
             return try decoder.decode(DeviceHistory.self, from: data)
         } catch {
-            Self.logger.error("Discarding unreadable device history: \(error.localizedDescription, privacy: .public)")
+            // Keep the file for recovery; the next save would otherwise overwrite it.
+            let backup = Self.directory.appendingPathComponent("devices.unreadable-\(Int(Date().timeIntervalSince1970)).json")
+            let moved = (try? FileManager.default.moveItem(at: fileURL, to: backup)) != nil
+            Self.logger.error("""
+                Unreadable device history (\(error.localizedDescription, privacy: .public)); \
+                \(moved ? "moved to \(backup.lastPathComponent)" : "could not move it aside", privacy: .public)
+                """)
             return DeviceHistory()
         }
     }

@@ -2,7 +2,7 @@
 //  DeviceDetailView.swift
 //  IPSweep · IPSweep
 //
-//  Inspector pane: identity, discovery evidence, annotations and quick actions.
+//  Inspector pane (identity, evidence, annotations, actions) and the Edit Details sheet.
 //
 
 import IPSweepCore
@@ -28,7 +28,13 @@ struct DeviceDetailView: View {
                         Text(device.statusHelp).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                TextField("Custom name", text: binding(\.customName))
+                NameField(device: device)
+                    .id(device.id)
+                Picker("Type", selection: Binding(get: { device.customKind },
+                                                  set: { model.setKind($0, for: device.id) })) {
+                    KindPickerOptions(detected: device.detectedKind)
+                }
+                TextField("Location", text: binding(\.location), prompt: Text("e.g. Office"))
                 Toggle("Known device", isOn: Binding(get: { device.isTrusted },
                                                      set: { value in model.update(device.id) { $0.isTrusted = value } }))
                 Toggle("Watch arrivals and departures", isOn: Binding(get: { device.isWatched },
@@ -137,11 +143,136 @@ struct DeviceDetailView: View {
         }
     }
 
-    /// Edits an optional annotation, storing nil when the text is cleared.
+    /// Edits an optional annotation, storing nil when the text is cleared or only whitespace.
     private func binding(_ keyPath: WritableKeyPath<Device, String?>) -> Binding<String> {
         Binding(
             get: { device[keyPath: keyPath] ?? "" },
-            set: { text in model.update(device.id) { $0[keyPath: keyPath] = text.isEmpty ? nil : text } }
+            set: { text in
+                model.update(device.id) {
+                    $0[keyPath: keyPath] = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+                }
+            }
         )
+    }
+}
+
+/// The inspector's Name field, starting from the name the device shows now so it can be edited
+/// in place. Keeps its own text so clearing the field doesn't snap the detected name back in.
+private struct NameField: View {
+    @Environment(AppModel.self) private var model
+    let device: Device
+    @State private var text: String
+
+    /// Seeds the text here rather than in onAppear, which would count as an edit and could
+    /// rewrite a saved name just because the device was selected.
+    init(device: Device) {
+        self.device = device
+        _text = State(initialValue: device.customName ?? device.detectedName)
+    }
+
+    var body: some View {
+        TextField("Name", text: $text)
+            .onChange(of: text) {
+                let name = Device.customName(from: text, detected: device.detectedName)
+                if name != device.customName { model.update(device.id) { $0.customName = name } }
+            }
+            // A rename from the Edit Details sheet or a names import.
+            .onChange(of: device.customName) {
+                if Device.customName(from: text, detected: device.detectedName) != device.customName {
+                    text = device.customName ?? device.detectedName
+                }
+            }
+            // A scan found a better name while the field still shows the old detected one.
+            .onChange(of: device.detectedName) { old, new in
+                if device.customName == nil, text == old { text = new }
+            }
+    }
+}
+
+/// The Type picker's choices: "Automatic" (showing what was detected) and then every type.
+private struct KindPickerOptions: View {
+    let detected: DeviceKind
+
+    var body: some View {
+        Text("Automatic (\(detected.label))").tag(DeviceKind?.none)
+        Divider()
+        ForEach(DeviceKind.allCases.sorted { $0.label < $1.label }, id: \.self) { kind in
+            Label(kind.label, systemImage: kind.symbolName).tag(Optional(kind))
+        }
+    }
+}
+
+/// Rename / Edit Details, opened from a device's context menu. Changes apply on Save.
+struct DeviceEditSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let device: Device
+    @State private var name = ""
+    @State private var kind: DeviceKind?
+    @State private var location = ""
+    @State private var notes = ""
+    @FocusState private var nameFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: (kind ?? device.detectedKind).symbolName)
+                    .font(.title2)
+                    .foregroundStyle(.tint)
+                    .frame(width: 32)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Edit Details").font(.headline)
+                    Text([device.ip.description, device.mac?.description, device.vendor].compactMap { $0 }
+                        .joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding([.horizontal, .top], 20)
+
+            Form {
+                TextField("Name", text: $name)
+                    .focused($nameFocused)
+                Picker("Type", selection: $kind) {
+                    KindPickerOptions(detected: device.detectedKind)
+                }
+                TextField("Location", text: $location, prompt: Text("e.g. Office"))
+                TextField("Notes", text: $notes, prompt: Text("Model, owner, purchase date…"), axis: .vertical)
+                    .lineLimit(3...8)
+            }
+            .formStyle(.grouped)
+
+            HStack {
+                Text("Saved on this Mac and kept across scans, matched by MAC address.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Save") { save() }
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding([.horizontal, .bottom], 20)
+        }
+        .frame(width: 440)
+        .onAppear {
+            name = device.customName ?? device.detectedName
+            kind = device.customKind
+            location = device.location ?? ""
+            notes = device.notes ?? ""
+            nameFocused = true
+        }
+    }
+
+    private func save() {
+        func clean(_ text: String) -> String? {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        model.update(device.id) { record in
+            record.customName = Device.customName(from: name, detected: record.detectedName)
+            record.location = clean(location)
+            record.notes = clean(notes)
+        }
+        if kind != device.customKind { model.setKind(kind, for: device.id) }
+        dismiss()
     }
 }

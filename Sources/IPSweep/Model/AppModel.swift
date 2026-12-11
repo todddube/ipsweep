@@ -62,6 +62,8 @@ final class AppModel {
     var selection: Set<Device.ID> = []
     var searchText = ""
     var filter: DeviceFilter = .all
+    /// The device whose Rename / Edit Details sheet is open.
+    var editingDeviceID: Device.ID?
 
     // MARK: History
 
@@ -109,6 +111,11 @@ final class AppModel {
             segments.append(ScanSegment(text: legacy))
             includeLocalSubnet = false
             defaults.removeObject(forKey: Preferences.customRange)
+        }
+        // A rename typed just before ⌘Q would otherwise be lost with its debounced save.
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.flushPendingSave() }
         }
     }
 
@@ -165,7 +172,7 @@ final class AppModel {
             }
             guard !query.isEmpty else { return true }
             let haystack: [String?] = [device.displayName, device.ip.description, device.mac?.description,
-                            device.vendor, device.hostname, device.kind.label, device.notes, device.model,
+                            device.vendor, device.hostname, device.kind.label, device.location, device.notes, device.model,
                             device.snmp?.description, device.ipv6.joined(separator: " ")]
             return haystack.contains { $0?.lowercased().contains(query) == true }
         }
@@ -212,6 +219,8 @@ final class AppModel {
     // MARK: - Scanning
 
     func scan() {
+        // The menu bar or Settings can start a scan before the main window has loaded history.
+        start()
         guard !isScanning else { return }
         isScanning = true
         phase = .sweeping
@@ -433,6 +442,7 @@ final class AppModel {
     }
 
     func clearHistory() {
+        start()
         events.removeAll()
         persist()
     }
@@ -451,6 +461,19 @@ final class AppModel {
         records[id] = device
         updateDockBadge()
         schedulePersist()
+    }
+
+    /// Sets the user's type for a device, or with nil returns it to the detected type.
+    func setKind(_ kind: DeviceKind?, for id: Device.ID) {
+        update(id) { device in
+            device.customKind = kind
+            device.kind = DeviceClassifier.classify(device)
+        }
+    }
+
+    /// Writes a save that ``schedulePersist()`` is still waiting on.
+    func flushPendingSave() {
+        if saveTask != nil { persist() }
     }
 
     /// Coalesces saves from per-keystroke edits (names, notes) into one write.
@@ -518,6 +541,7 @@ final class AppModel {
     /// - Returns: How many entries were added or updated.
     @discardableResult
     func addManualDevices(_ entries: [DeviceListEntry]) -> Int {
+        start()
         for entry in entries {
             let existing = records.values.first { record in
                 if let mac = entry.mac { return record.mac == mac }
@@ -611,7 +635,12 @@ final class AppModel {
 
     // MARK: - Persistence, import and export
 
+    /// Writes history to disk. Does nothing until ``start()`` has loaded it, so an early scan
+    /// can't replace the saved devices and their names with just what it found.
     private func persist() {
+        guard started else { return }
+        saveTask?.cancel()
+        saveTask = nil
         store.save(DeviceHistory(devices: Array(records.values), baselineDate: baselineDate,
                                  events: events, lastOnline: lastOnline))
     }
@@ -663,6 +692,7 @@ final class AppModel {
 
     /// Imports a text list of devices (`IP [MAC] [name]` per line) as manual devices.
     func importDeviceList() {
+        start()
         guard let data = chooseFile([.plainText], prompt: "Import") else { return }
         let entries = DeviceList.parse(String(decoding: data, as: UTF8.self))
         guard !entries.isEmpty else {
@@ -676,6 +706,7 @@ final class AppModel {
     /// Imports a JSON scan saved by File ▸ Export. New devices join history as offline
     /// records; existing ones only gain annotations they lack.
     func importScan() {
+        start()
         guard let data = chooseFile([.json], prompt: "Import") else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -686,6 +717,11 @@ final class AppModel {
                 if var existing = records[device.id] {
                     existing.customName = existing.customName ?? device.customName
                     existing.notes = existing.notes ?? device.notes
+                    existing.location = existing.location ?? device.location
+                    if existing.customKind == nil, let kind = device.customKind {
+                        existing.customKind = kind
+                        existing.kind = kind
+                    }
                     existing.firstSeen = min(existing.firstSeen, device.firstSeen)
                     records[device.id] = existing
                 } else {
@@ -718,6 +754,7 @@ final class AppModel {
 
     /// Applies a names export from ``exportAnnotations()`` to matching records, by MAC or else by IP.
     func importAnnotations() {
+        start()
         guard let data = chooseFile([.propertyList], prompt: "Import") else { return }
         do {
             let changed = DeviceAnnotation.apply(try DeviceAnnotation.decode(data), to: &records)

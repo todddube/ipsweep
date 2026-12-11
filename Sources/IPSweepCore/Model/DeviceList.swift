@@ -48,15 +48,39 @@ public struct DeviceAnnotation: Hashable, Sendable, Codable {
     public var ip: IPv4
     public var mac: MACAddress?
     public var name: String?
+    /// Absent from exports made before Type and Location were editable.
+    public var kind: DeviceKind?
+    public var location: String?
     public var notes: String?
     public var isTrusted: Bool
     public var isHidden: Bool
     public var isWatched: Bool
 
+    private enum CodingKeys: String, CodingKey {
+        case ip, mac, name, kind, location, notes, isTrusted, isHidden, isWatched
+    }
+
+    /// Decodes leniently: a type this build doesn't know (from a newer export) is dropped
+    /// rather than failing the whole import.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ip = try c.decode(IPv4.self, forKey: .ip)
+        mac = try c.decodeIfPresent(MACAddress.self, forKey: .mac)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        kind = try? c.decodeIfPresent(DeviceKind.self, forKey: .kind)
+        location = try c.decodeIfPresent(String.self, forKey: .location)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        isTrusted = try c.decodeIfPresent(Bool.self, forKey: .isTrusted) ?? false
+        isHidden = try c.decodeIfPresent(Bool.self, forKey: .isHidden) ?? false
+        isWatched = try c.decodeIfPresent(Bool.self, forKey: .isWatched) ?? false
+    }
+
     public init(_ device: Device) {
         ip = device.ip
         mac = device.mac
         name = device.customName
+        kind = device.customKind
+        location = device.location
         notes = device.notes
         isTrusted = device.isTrusted
         isHidden = device.isHidden
@@ -64,7 +88,9 @@ public struct DeviceAnnotation: Hashable, Sendable, Codable {
     }
 
     /// True when the device carries anything worth exporting.
-    public var isMeaningful: Bool { name != nil || notes != nil || isTrusted || isHidden || isWatched }
+    public var isMeaningful: Bool {
+        name != nil || kind != nil || location != nil || notes != nil || isTrusted || isHidden || isWatched
+    }
 
     /// A property list of every annotated device.
     public static func export(_ devices: [Device]) throws -> Data {
@@ -89,6 +115,11 @@ public struct DeviceAnnotation: Hashable, Sendable, Codable {
             }
             guard var device = match else { continue }
             device.customName = annotation.name ?? device.customName
+            if let kind = annotation.kind {
+                device.customKind = kind
+                device.kind = kind
+            }
+            device.location = annotation.location ?? device.location
             device.notes = annotation.notes ?? device.notes
             device.isTrusted = annotation.isTrusted
             device.isHidden = annotation.isHidden

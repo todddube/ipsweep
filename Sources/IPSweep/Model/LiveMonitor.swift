@@ -38,32 +38,8 @@ enum DeviceViewMode: String, CaseIterable, Identifiable {
 @MainActor
 @Observable
 final class LiveMonitor {
-    /// One device's recent ping history.
-    struct Stats: Equatable {
-        /// Samples kept for the sparkline.
-        static let capacity = 30
-
-        /// Oldest first; nil marks a request that timed out.
-        private(set) var samples: [TimeInterval?] = []
-        /// Counts completed rounds, so views can animate each one.
-        private(set) var pulses = 0
-
-        /// The latest round's round-trip time, nil when it timed out or none has run.
-        var lastRTT: TimeInterval? { samples.last ?? nil }
-        var lastReplied: Bool { lastRTT != nil }
-
-        /// Fraction of kept samples that timed out.
-        var loss: Double {
-            samples.isEmpty ? 0 : Double(samples.count { $0 == nil }) / Double(samples.count)
-        }
-
-        /// Appends one round's result, dropping the oldest beyond ``capacity``, and bumps ``pulses``.
-        mutating func record(_ rtt: TimeInterval?) {
-            samples.append(rtt)
-            if samples.count > Self.capacity { samples.removeFirst(samples.count - Self.capacity) }
-            pulses += 1
-        }
-    }
+    /// One device's recent ping history; the grading rules live with it in IPSweepCore.
+    typealias Stats = PingHistory
 
     /// Reply history per device; kept across pauses so the sparkline survives a toggle.
     private(set) var stats: [Device.ID: Stats] = [:]

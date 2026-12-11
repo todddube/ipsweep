@@ -72,12 +72,17 @@ public enum DeviceKind: String, Sendable, Codable, CaseIterable {
 /// (vendor name alone). They are deliberately simple and easy to extend.
 public enum DeviceClassifier {
     public static func classify(_ device: Device) -> DeviceKind {
+        if let kind = device.customKind { return kind }
         if device.isGateway { return .router }
         if device.isThisMac { return .mac }
 
         let types = Set(device.services.map(\.type))
         let model = (device.model ?? "").lowercased()
         let vendor = (device.vendor ?? "").lowercased()
+
+        // 0. Mesh Wi-Fi nodes also advertise Matter and HomeKit (they are Thread border routers),
+        //    which would otherwise file them under Smart Home. The gateway node is caught above.
+        if vendor.hasPrefix("eero") || types.contains("_eero._tcp") { return .accessPoint }
         let name = [device.hostname, device.bonjourName, device.upnp?.friendlyName,
                     device.upnp?.modelName, device.upnp?.deviceType, device.upnp?.server]
             .compactMap { $0?.lowercased() }.joined(separator: " ")

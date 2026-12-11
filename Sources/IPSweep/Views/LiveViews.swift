@@ -18,7 +18,9 @@ struct LiveStatusBar: View {
     var body: some View {
         let live = model.live
         let isPaused = live.isPaused
-        let rtts = rows.compactMap { live.stats[$0.id]?.lastRTT }
+        // Replying devices, and each one's smoothed latency so a momentary Wi-Fi stall that
+        // slows every reply at once doesn't turn the average red.
+        let rtts = rows.compactMap { row in live.stats[row.id].flatMap { $0.lastReplied ? $0.smoothedRTT : nil } }
         HStack(spacing: 10) {
             Image(systemName: "dot.radiowaves.left.and.right")
                 .foregroundStyle(isPaused ? Color.secondary : Color.green)
@@ -92,12 +94,17 @@ private struct CountdownRing: View {
 }
 
 /// What the list's status dot and the tiles show about a device's latest live round.
+///
+/// Thresholds are in ``PingHistory``: latency is graded on the median of recent replies, and a
+/// device that answers ping turns red only after ``PingHistory/lostAfterMisses`` misses in a row.
 enum LiveState: Equatable {
-    /// Replied to the latest ping.
-    case reply(TimeInterval)
+    /// Replied to the latest ping; `grade` comes from the recent median, not this one reply.
+    case reply(TimeInterval, grade: LatencyGrade)
     /// Online by TCP or ARP, but ignores ping.
     case silent
-    /// Answered pings before, missed the latest one.
+    /// Answers ping, but missed the latest round or two: usually a Wi-Fi hiccup, not an outage.
+    case missed
+    /// Answers ping, but missed several rounds in a row.
     case lost
     /// Offline per the last scan, and never answered a live ping.
     case offline
@@ -110,11 +117,11 @@ enum LiveState: Equatable {
             return
         }
         if let rtt = stats.lastRTT {
-            self = .reply(rtt)
+            self = .reply(rtt, grade: LatencyGrade(stats.smoothedRTT ?? rtt))
         } else if device.reachability == .tcp || device.reachability == .arp {
             self = .silent
-        } else if device.reachability == .ping || stats.samples.contains(where: { $0 != nil }) {
-            self = .lost
+        } else if device.reachability == .ping || stats.hasEverReplied {
+            self = stats.consecutiveMisses >= PingHistory.lostAfterMisses ? .lost : .missed
         } else {
             self = .offline
         }
@@ -122,8 +129,9 @@ enum LiveState: Equatable {
 
     func color(for device: Device) -> Color {
         switch self {
-        case .reply(let rtt): Device.latencyColor(rtt)
+        case .reply(_, let grade): grade.color
         case .silent: .yellow
+        case .missed: .orange
         case .lost: .red
         case .offline: .secondary
         case .waiting: device.statusColor
@@ -136,6 +144,7 @@ enum LiveState: Equatable {
         switch self {
         case .reply: "Replying"
         case .silent: "Ignores ping"
+        case .missed: "Missed"
         case .lost: "No reply"
         case .offline: "Offline"
         case .waiting: "Waiting"
@@ -181,8 +190,8 @@ struct RippleRing: View {
     }
 }
 
-/// Recent ping replies as bars, newest on the right; a short tick marks a timeout,
-/// red unless the device is known to ignore ping.
+/// Recent ping replies as bars, newest on the right; a short tick marks a timeout: orange for a
+/// lone miss, red within a run long enough to count as lost, grey for a device that ignores ping.
 struct Sparkline: View {
     let samples: [TimeInterval?]
     /// Bar positions across the width; fewer makes wider bars.
@@ -201,7 +210,8 @@ struct Sparkline: View {
 
             // Square-root scale keeps a single slow reply from flattening the rest.
             let peak = max(samples.compactMap { $0 }.max() ?? 0, 0.005)
-            for (index, sample) in zip(samples.indices, samples) {
+            let lostRuns = Self.lostRunIndices(Array(samples))
+            for (offset, (index, sample)) in zip(samples.indices, samples).enumerated() {
                 let x = size.width - CGFloat(samples.count - (index - samples.startIndex)) * slot
                 let isNewest = index == samples.endIndex - 1
                 if let sample {
@@ -211,11 +221,28 @@ struct Sparkline: View {
                                  with: .color(Device.latencyColor(sample).opacity(isNewest ? 1 : 0.55)))
                 } else {
                     let rect = CGRect(x: x + 1, y: size.height - 4, width: max(1, slot - 2), height: 4)
-                    context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(timeoutsAreExpected ? .secondary.opacity(0.35) : .red.opacity(isNewest ? 1 : 0.6)))
+                    let tint: Color = timeoutsAreExpected ? .secondary.opacity(0.35)
+                        : (lostRuns.contains(offset) ? Color.red : Color.orange).opacity(isNewest ? 1 : 0.6)
+                    context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(tint))
                 }
             }
         }
         .accessibilityHidden(true)
+    }
+
+    /// Positions of timeouts that sit in a run of at least ``PingHistory/lostAfterMisses``.
+    private static func lostRunIndices(_ samples: [TimeInterval?]) -> Set<Int> {
+        var result = Set<Int>()
+        var runStart: Int?
+        for index in 0...samples.count {
+            if index < samples.count, samples[index] == nil {
+                runStart = runStart ?? index
+            } else if let start = runStart {
+                if index - start >= PingHistory.lostAfterMisses { result.formUnion(start..<index) }
+                runStart = nil
+            }
+        }
+        return result
     }
 }
 
@@ -263,12 +290,14 @@ struct LiveLatencyCell: View {
                 .frame(width: 48, height: 12)
             Group {
                 switch state {
-                case .reply(let rtt):
-                    text(rtt)
+                case .reply(let rtt, let grade):
+                    text(rtt, grade: grade)
+                case .missed:
+                    Text("Missed").foregroundStyle(.orange)
                 case .lost:
                     Text("No reply").foregroundStyle(.red)
                 case .waiting where device.reachability == .ping && device.latency != nil:
-                    text(device.latency ?? 0)
+                    text(device.latency ?? 0, grade: LatencyGrade(device.latency ?? 0))
                 default:
                     Text("")
                 }
@@ -277,10 +306,10 @@ struct LiveLatencyCell: View {
         }
     }
 
-    private func text(_ rtt: TimeInterval) -> some View {
+    private func text(_ rtt: TimeInterval, grade: LatencyGrade) -> some View {
         Text("\(rtt * 1000, format: .number.precision(.fractionLength(rtt < 0.01 ? 1 : 0))) ms")
             .monospacedDigit()
-            .foregroundStyle(Device.latencyColor(rtt))
+            .foregroundStyle(grade.color)
             .contentTransition(.numericText(value: rtt))
             .animation(.snappy, value: rtt)
     }
@@ -290,8 +319,9 @@ extension LiveState {
     /// Tooltip text: the live result first, falling back to the last scan's description.
     func help(for device: Device) -> String {
         switch self {
-        case .reply(let rtt): String(format: "Replying · %.1f ms", rtt * 1000)
-        case .lost: "No reply to the latest ping"
+        case .reply(let rtt, _): String(format: "Replying · %.1f ms", rtt * 1000)
+        case .missed: "Missed the latest ping; replied before"
+        case .lost: "No reply to the last \(PingHistory.lostAfterMisses) or more pings"
         case .offline: "Offline"
         case .silent, .waiting: device.statusHelp
         }

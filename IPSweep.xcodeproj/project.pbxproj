@@ -25,11 +25,13 @@
 		514345F3D5DD1F1D5841EC72 /* RobustnessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA8F874A5F122C3ECD779136 /* RobustnessTests.swift */; };
 		57519F2C4B9F3FF0141EE625 /* BonjourBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D2C8F07C392DF0315041DBB /* BonjourBrowser.swift */; };
 		5C3B416D755CBC24A81EBF17 /* DeviceDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08A72B103FFDA5E36B245D72 /* DeviceDetailView.swift */; };
+		7956C099555664E8443A9B75 /* PingHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1C442D1747A395536FEA548 /* PingHistoryTests.swift */; };
 		7C56136D04B000E67F1A8903 /* NetworkInterface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39B91C9EC09334286054CE5E /* NetworkInterface.swift */; };
 		7D8A40D0778FF96F9F614478 /* IPv4.swift in Sources */ = {isa = PBXBuildFile; fileRef = 026FD0371F539A673CD3E1E8 /* IPv4.swift */; };
 		84BCDF0C19B8EC5539C9A66E /* MACAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09913432B5750B0C4E6E9A2F /* MACAddress.swift */; };
 		9D9C06985C86F18458AECA02 /* SystemServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 286C7D0D8076C38BBD37EE75 /* SystemServices.swift */; };
 		9E6EB54C1DA6F40C50B3DF01 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F713CE010A99E9F32852E158 /* Assets.xcassets */; };
+		A1B4CA8492C9EE905FD90A99 /* PingHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6380346EFE8B3D00BD10C3F /* PingHistory.swift */; };
 		ADB09B36D3EC366124590B4B /* DHCPLeases.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD410BD641C7BCF6110DD18 /* DHCPLeases.swift */; };
 		B06CECAB532F8964054B7C06 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9095CDB60B5AD0BFE23BBE69 /* AppModel.swift */; };
 		B17822117EC0FC9B32662F96 /* ModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19C7FC30BD600FFA71655F95 /* ModelTests.swift */; };
@@ -116,6 +118,7 @@
 		B83C0C92A006D7481AE87A99 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		B89B178C4D0D38A27F78F523 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
 		C521B912172EF77F43BF7523 /* IPSweepCoreTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IPSweepCoreTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D6380346EFE8B3D00BD10C3F /* PingHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PingHistory.swift; sourceTree = "<group>"; };
 		D6C6F57AE4A228842DDB3E13 /* ICMPPinger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICMPPinger.swift; sourceTree = "<group>"; };
 		DA8F874A5F122C3ECD779136 /* RobustnessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RobustnessTests.swift; sourceTree = "<group>"; };
 		E65D13462EF7CA8C4A74222B /* IPSweepApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPSweepApp.swift; sourceTree = "<group>"; };
@@ -123,6 +126,7 @@
 		E970CA61361DF2101B7B2084 /* RoutingTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutingTable.swift; sourceTree = "<group>"; };
 		EBF200B8A93C83D3DA498C66 /* ToolViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolViews.swift; sourceTree = "<group>"; };
 		EDC04C124B22E2FCEA69C5D5 /* LiveMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveMonitor.swift; sourceTree = "<group>"; };
+		F1C442D1747A395536FEA548 /* PingHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PingHistoryTests.swift; sourceTree = "<group>"; };
 		F713CE010A99E9F32852E158 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -269,6 +273,7 @@
 				5D4F86D6DF73C5E515158469 /* AddressingTests.swift */,
 				19C7FC30BD600FFA71655F95 /* ModelTests.swift */,
 				54FF3222657BCB6F252C58AC /* ParityTests.swift */,
+				F1C442D1747A395536FEA548 /* PingHistoryTests.swift */,
 				A4AB7A71324CBA85B66E861F /* ProtocolTests.swift */,
 				DA8F874A5F122C3ECD779136 /* RobustnessTests.swift */,
 			);
@@ -304,6 +309,7 @@
 				2354E1952359A2958B61D59B /* DeviceKind.swift */,
 				8CC00F00729D52C552AECCEA /* DeviceList.swift */,
 				03CAA4579C2CD0F289E8E024 /* KnownPorts.swift */,
+				D6380346EFE8B3D00BD10C3F /* PingHistory.swift */,
 				738028FFF1B56F285CB68600 /* ScanExporter.swift */,
 				A06162BE7E35726427D3DA82 /* VendorDatabase.swift */,
 			);
@@ -504,6 +510,7 @@
 				2AD12CFD82620C19F90EBEA9 /* NameResolution.swift in Sources */,
 				7C56136D04B000E67F1A8903 /* NetworkInterface.swift in Sources */,
 				FFAB270E36D534A5B97620C8 /* NetworkScanner.swift in Sources */,
+				A1B4CA8492C9EE905FD90A99 /* PingHistory.swift in Sources */,
 				4B24F1716F9ECFD0375046E5 /* RoutingTable.swift in Sources */,
 				17DB6FBAAA79C0EA99271B62 /* SNMP.swift in Sources */,
 				0CCFF5E096453EF8A82AFA53 /* SSDP.swift in Sources */,
@@ -520,6 +527,7 @@
 				032BF9ACC0A04B3F1ED9EC4E /* AddressingTests.swift in Sources */,
 				B17822117EC0FC9B32662F96 /* ModelTests.swift in Sources */,
 				1DA897CD8606D4269DAA8079 /* ParityTests.swift in Sources */,
+				7956C099555664E8443A9B75 /* PingHistoryTests.swift in Sources */,
 				34C7A9660B0FF3ECC67FB940 /* ProtocolTests.swift in Sources */,
 				514345F3D5DD1F1D5841EC72 /* RobustnessTests.swift in Sources */,
 			);
@@ -625,7 +633,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 5;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
@@ -647,7 +655,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.11.0;
+				MARKETING_VERSION = 0.13.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -739,7 +747,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 5;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
@@ -755,7 +763,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.11.0;
+				MARKETING_VERSION = 0.13.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = NO;
