@@ -34,10 +34,10 @@ Click any screenshot to open it full size.
   sparkline.
 - **Live pings:** while the window is open, the visible devices are pinged every few seconds
   (2–60 s, Settings ▸ General). Replies ripple across the tiles and down the list's status
-  dots as a wave; latency rolls to each new value beside a mini sparkline, and devices that
-  stop answering turn red. A status bar shows how many are replying, the average latency and
-  a countdown to the next round, with pause. Live pings pause during a full scan, never
-  change history, and respect Reduce Motion.
+  dots as a wave, and latency rolls to each new value beside a mini sparkline. A status bar
+  shows how many are replying, the average latency and a countdown to the next round, with
+  pause. Live pings pause during a full scan, never change history, and respect Reduce Motion.
+  See [Live ping colours](#live-ping-colours) for when a device turns orange or red.
 - **Fast subnet sweep:** unprivileged ICMP echo over a single socket, with retries. Hosts
   that ignore ping are confirmed with TCP connects or found through the ARP cache.
 - **Scan ranges:** the local subnet plus any number of extra ranges (CIDR, `a.b.c.d-e.f.g.h`
@@ -50,24 +50,45 @@ Click any screenshot to open it full size.
 - **Manufacturer lookup** from the IEEE MA-L, MA-M, MA-S and IAB registries (downloaded and
   cached, refreshed every 90 days). Randomised "private Wi-Fi" addresses are labelled as such.
 - **Device types** inferred from model strings, services, names, vendors and open ports,
-  each shown with an SF Symbol.
-- **Device records:** custom names, notes, a Known/Unknown flag, hidden and watched devices,
-  and first/last-seen times, all persisted across launches. Duplicate MACs are flagged.
+  each shown with an SF Symbol. Mesh Wi-Fi nodes such as eero show as Router (the gateway)
+  or Access Point.
+- **Device records:** double-click a device (or right-click ▸ Rename / Edit Details…) to set
+  its name, type, location and notes. The name field starts with the current name, and a
+  type you choose overrides the detected one. Records also keep a Known/Unknown flag, hidden
+  and watched devices, and first/last-seen times, all persisted across launches and matched
+  by MAC address. Duplicate MACs are flagged.
 - **History window:** a day-by-day log of first sightings, arrivals and departures with a
   24-hour summary, kept for a configurable period.
 - **Alerts** through Notification Center for new devices, watched devices coming and going,
   and optionally any departure. Optional automatic rescans and an online count on the Dock icon.
 - **Ping tool** with per-reply times, loss and min/avg/max, plus a latency column.
 - **Port scanner** with common, well-known (1–1024), full, or custom profiles.
-- **Wake-on-LAN**, plus open in browser, SSH, VNC or SMB.
+- **Wake-on-LAN**, plus open in browser (right-click ▸ Open in Browser), SSH, VNC or SMB.
 - **Menu bar extra** with a live device list.
 - **Export** to CSV, TSV, HTML, JSON or a plain list, optionally saved automatically after
   every scan. **Import** device lists (`IP [MAC] [name]` per line), saved JSON scans, and
-  custom names and notes (a portable plist).
+  custom names, types, locations and notes (a portable plist).
 - **Customisable table:** show, hide and reorder columns, including Hostname, IPv6 and Latency.
 - **Version info:** the status bar shows the version and build; hover for the commit and build
   date, which also appear in the About panel.
 - **`ipsweep-cli`**, a terminal front end that uses the same engine.
+
+## Live ping colours
+
+Wi-Fi links stall for a moment now and then, and every device pinged in that moment looks slow
+or silent at once. So one slow reply or one timeout doesn't flag a device:
+
+| Shown | When |
+|---|---|
+| Green latency | Median of the last 3 replies is under 50 ms |
+| Orange latency | That median is 50–249 ms |
+| Red latency | That median is 250 ms or more |
+| Orange **Missed** | A device that answers ping missed the latest round |
+| Red **No reply** | It missed 2 or more rounds in a row |
+| Yellow dot | Online by TCP or ARP but ignores ping (its timeouts are drawn grey) |
+| Loss badge | Orange for any loss; red above 20% once at least 10 rounds have run |
+
+The thresholds live in `Sources/IPSweepCore/Model/PingHistory.swift`.
 
 ## Requirements
 
@@ -158,8 +179,11 @@ Scripts/make-icon.swift  renders the app icon
 docs/screenshots/      README screenshots
 ```
 
-Device history lives in `~/Library/Application Support/IPSweep/devices.json`; the OUI
-cache sits beside it.
+Device history, including names, types, locations and notes, lives in
+`~/Library/Application Support/IPSweep/devices.json`; the OUI cache sits beside it. A file that
+can't be read is moved aside as `devices.unreadable-<time>.json` rather than overwritten.
+Devices that use a rotating "private Wi-Fi" address get a new record each time the address
+changes, so their names don't carry over.
 
 ## License
 
